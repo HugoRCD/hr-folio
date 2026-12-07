@@ -5,7 +5,7 @@ export default defineMcpTool({
   name: 'things-list',
   title: 'List things',
   description:
-    'Every object Hugo owns, as on /things: name, brand, use, section (Every day first, then each use), price in GBP, colour, material, size, and absolute page, image and shop URLs. Filter by use or text, or sort by price or brand. The same list is at /things.md.',
+    'Every object Hugo owns, as on /things: name, brand, use, section (Every day first, then each use), price in GBP, colour, material, size, and absolute page, markdown, image and shop URLs. Filter by use or text, or sort by price or brand. The same list is at /things.md; each piece is at /things/{slug}.md.',
   group: 'content',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
