@@ -3,12 +3,15 @@ import { folioPublic } from './server/utils/folio-public'
 
 export default defineNuxtConfig({
   hooks: {
-    // the share cards of /things are drawn at build time, one for the collection and one per piece
+    // share cards and per-piece markdown, drawn at build time from the same inventory
     'prerender:routes'({ routes }) {
       routes.add('/og/things.jpg')
       for (const file of readdirSync('content/4.things')) {
         const thing = JSON.parse(readFileSync(`content/4.things/${file}`, 'utf8'))
-        if (thing.owned !== false) routes.add(`/og/things/${thing.slug}.jpg`)
+        if (thing.owned !== false) {
+          routes.add(`/og/things/${thing.slug}.jpg`)
+          routes.add(`/things/${thing.slug}.md`)
+        }
       }
     },
   },
@@ -89,7 +92,7 @@ Collections:
 - writing: blog posts (title, description, date, tags, body as raw markdown in rawbody).
 - clipboard: short dated notes.
 - works: project/work JSON (name, description, url, category, tags, stem — file stem is the stable id).
-- things: objects Hugo owns (name, brand, category wardrobe|tech|home|accessories, price in GBP, colour, material, size, image, slug). Index at /things, each piece at /things/{slug}, the whole list as Markdown at /things.md.
+- things: objects Hugo owns (name, brand, category wardrobe|tech|home|accessories, price in GBP, colour, material, size, image, slug). Index at /things, each piece at /things/{slug} and as Markdown at /things/{slug}.md, the whole list as Markdown at /things.md.
 - about: single authoritative JSON record with Hugo's bio, current role, past roles, location, languages, expertise, stack, project highlights, availability, and common misconceptions. Surfaced inside assistant-context as \`about\`.
 
 Workflow for assistants:
