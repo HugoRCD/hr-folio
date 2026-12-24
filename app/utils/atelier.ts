@@ -24,11 +24,12 @@ const fibres = (offsets: number[], peak: number) =>
 // seconds from the push of the slide: useRepeater drops the drawn hammers at the same moments
 const CHIME = { high: 0.3, low: 0.92 }
 
-// each `gain` was set by measuring the rendered cue: the more often one is heard, the quieter it is
+// The more often a cue is heard, the quieter its `gain`. Measure one with `renderToBuffer` and a
+// `delay`: at zero the first attack is lost, and it reads 12 dB quieter than it plays.
 const cues = {
   // --- the pencil ---
   trace: {
-    gain: 0.58,
+    gain: 0.36,
     retrigger: 'stack',
     minInterval: 0.03,
     vary: { level: 0.18 },
@@ -38,7 +39,7 @@ const cues = {
     ],
   },
   tap: {
-    gain: 1.26,
+    gain: 0.8,
     vary: { pitch: 0.012, level: 0.12 },
     layers: [
       tick(3400, { decay: 0.004, peak: 0.13, from: 'normal' }),
@@ -47,6 +48,7 @@ const cues = {
     ],
   },
   type: {
+    gain: 0.7,
     minInterval: 0.03,
     vary: { pitch: 0.07, level: 0.22 },
     layers: [
@@ -59,18 +61,17 @@ const cues = {
 
   // --- brass ---
   detent: {
-    gain: 1.35,
     minInterval: 0.028,
     vary: { pitch: 0.02, level: 0.16 },
     layers: [
       tick(3600, { q: 3, decay: 0.005, peak: 0.2 }),
       knock(540, { decay: 0.013, peak: 0.13 }),
-      struck({ frequency: C5 * 2, material: BRASS, decay: 0.14, peak: 0.045, hardness: 0, from: 'strong' }),
-      knock(250, { decay: 0.03, peak: 0.16, from: 'strong' }),
+      struck({ frequency: C5 * 2, material: BRASS, decay: 0.14, peak: 0.035, hardness: 0, from: 'strong' }),
+      knock(250, { decay: 0.03, peak: 0.09, from: 'strong' }),
     ],
   },
   select: {
-    gain: 1.26,
+    gain: 0.9,
     vary: { level: 0.08 },
     layers: [
       click(2500, { peak: 0.2 }),
@@ -118,7 +119,7 @@ const cues = {
     ],
   },
   rustle: {
-    gain: 2.8,
+    gain: 1.75,
     retrigger: 'stack',
     minInterval: 0.035,
     vary: { pitch: 0.28, level: 0.3, time: 0.35 },
