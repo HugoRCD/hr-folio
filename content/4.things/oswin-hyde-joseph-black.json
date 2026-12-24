@@ -1,0 +1,18 @@
+{
+  "slug": "oswin-hyde-joseph-black",
+  "name": "Joseph Black Umbrella",
+  "brand": "Oswin Hyde",
+  "category": "accessories",
+  "price": {
+    "amount": 49,
+    "currency": "GBP"
+  },
+  "image": "/images/things/oswin-hyde-joseph-black.webp",
+  "owned": true,
+  "order": 21,
+  "color": "Black",
+  "material": "24 brass-tipped, hand-linked spokes on a fiberglass lotus-close windproof frame, 210T pongee canopy, hand-crafted wooden crook handle, auto-open",
+  "size": "112cm canopy, 92cm closed",
+  "acquired": "2026-12-04",
+  "url": "https://www.oswinhyde.com/products/joseph-black"
+}
