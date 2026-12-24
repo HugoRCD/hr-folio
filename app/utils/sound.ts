@@ -94,7 +94,7 @@ export async function hearWatch(on: boolean) {
   ear = undefined
   if (!on || !ruido?.isEnabled() || !canSound()) return
   // awake and settled first, or the beat falls behind the drawing; and a pointer passing by is not listening
-  await unlockSound()
+  if (!await ruido.unlock().catch(() => false)) return
   await new Promise(resolve => setTimeout(resolve, 150))
   if (listening && !ear) ear = ruido.start('watch' satisfies SoundName)
 }

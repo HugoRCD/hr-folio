@@ -8,12 +8,12 @@ const root = useTemplateRef<HTMLElement>('root')
 const ink = useTemplateRef<{ write:() => void }>('ink')
 const state = ref<'idle' | 'ruling' | 'signed'>('idle')
 const still = ref(false)
-const signable = ref(false)
+const prefers = usePreferredReducedMotion()
+const mounted = useMounted() // the server can't know the preference: the button waits for the browser
 
 const PEN_DELAY = 700 // ms: the line is ruled first, the pen lands as it nears the end
 
 onMounted(() => {
-  signable.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!root.value || matchMedia('(prefers-reduced-motion: reduce)').matches || seenSinceLoad('signed')) {
     still.value = true // already signed since the page loaded, or reduced motion: no ruling, no pen
     state.value = 'signed'
@@ -31,7 +31,7 @@ onMounted(() => {
 
 // the name can be signed again, by pressing it
 function again() {
-  if (state.value !== 'signed') return
+  if (state.value !== 'signed' || prefers.value === 'reduce') return
   state.value = 'ruling'
   ink.value?.write()
 }
@@ -41,7 +41,7 @@ function again() {
   <div ref="root" class="sign-off" data-part="app/components/SignOff.vue" :class="{ still }" :data-state="state">
     <div class="relative">
       <Signature ref="ink" class="relative z-[1]" manual align="end" @done="state = 'signed'" />
-      <button v-if="signable" type="button" class="absolute inset-y-0 right-0 z-[1] w-[104px] cursor-pointer" aria-label="Sign again" @click="again" />
+      <button v-if="mounted && prefers !== 'reduce'" type="button" class="absolute inset-y-0 right-0 z-[1] w-[104px] cursor-pointer" aria-label="Sign again" @click="again" />
     </div>
     <!-- at 64px the baseline is 466 units (29.8px) above the drawing's foot: the line goes up to 5px under it, so the name sits just above it -->
     <p class="label relative ml-auto -mt-[25px] mb-[24px] flex h-px w-1/2 items-center gap-3" aria-hidden="true">
