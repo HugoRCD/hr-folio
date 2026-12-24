@@ -14,7 +14,7 @@ importers:
     dependencies:
       '@anaarsonist/ruido':
         specifier: ^0.2.0
-        version: 0.2.0(vue@3.5.45(typescript@5.9.3))
+        version: 0.2.0(vue@3.5.47(typescript@5.9.3))
       '@iconify-json/heroicons':
         specifier: ^1.2.3
         version: 1.2.3
@@ -7670,9 +7670,9 @@ snapshots:
 
   '@altano/repository-tools@0.1.1': {}
 
-  '@anaarsonist/ruido@0.2.0(vue@3.5.45(typescript@5.9.3))':
+  '@anaarsonist/ruido@0.2.0(vue@3.5.47(typescript@5.9.3))':
     optionalDependencies:
-      vue: 3.5.45(typescript@5.9.3)
+      vue: 3.5.47(typescript@5.9.3)
 
   '@antfu/install-pkg@2.1.0':
     dependencies:
