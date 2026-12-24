@@ -26,6 +26,8 @@ const emit = defineEmits<{
 }>()
 
 const { arrive } = useThingMotion()
+const { enabled: soundOn, toggle: toggleSound } = useSound()
+const soundLabel = computed(() => (soundOn.value ? 'Disable sound' : 'Enable sound'))
 const categories: Array<ThingCategory | 'all'> = ['all', ...THING_CATEGORIES]
 const sortOpen = ref(false)
 const sortRoot = useTemplateRef<HTMLElement>('sortRoot')
@@ -36,7 +38,14 @@ onClickOutside(sortRoot, () => {
 
 function pickSort(next: ThingSort) {
   sortOpen.value = false
+  // not `data-ruido`: the option is gone by the time the click reaches the document
+  playSound('select')
   emit('sort', next)
+}
+
+function pickCategory(next: ThingCategory | 'all', i: number) {
+  playSound('select', { pitch: [0, 2, 4, 7, 9, 12][i] })
+  emit('category', next)
 }
 </script>
 
@@ -56,14 +65,14 @@ function pickSort(next: ThingSort) {
     <LayoutGroup>
       <nav class="cats" role="tablist" aria-label="Filter by use">
         <button
-          v-for="c in categories"
+          v-for="(c, i) in categories"
           :key="c"
           type="button"
           role="tab"
           :aria-selected="category === c"
           class="tab"
           :class="{ active: category === c }"
-          @click="emit('category', c)"
+          @click="pickCategory(c, i)"
         >
           {{ CATEGORY_LABEL[c] }}
           <span class="n">{{ counts[c] }}</span>
@@ -85,6 +94,7 @@ function pickSort(next: ThingSort) {
           :aria-expanded="sortOpen"
           aria-haspopup="listbox"
           aria-label="Sort"
+          data-ruido="tap"
           @click="sortOpen = !sortOpen"
         >
           {{ SORT_SHORT[sort] }}
@@ -119,6 +129,7 @@ function pickSort(next: ThingSort) {
           :aria-pressed="view === 'list'"
           aria-label="Index"
           title="Index"
+          data-ruido="toggle"
           @click="emit('view', 'list')"
         >
           <UIcon name="i-lucide-list" class="ico" />
@@ -130,11 +141,22 @@ function pickSort(next: ThingSort) {
           :aria-pressed="view === 'lookbook'"
           aria-label="Lookbook"
           title="Lookbook"
+          data-ruido="toggle"
           @click="emit('view', 'lookbook')"
         >
           <UIcon name="i-lucide-layout-grid" class="ico" />
         </button>
       </div>
+
+      <button
+        type="button"
+        class="view sound"
+        :aria-label="soundLabel"
+        :title="soundLabel"
+        @click="toggleSound"
+      >
+        <UIcon :name="soundOn ? 'i-lucide-volume-2' : 'i-lucide-volume-x'" class="ico" />
+      </button>
     </div>
   </header>
 </template>
@@ -314,6 +336,10 @@ function pickSort(next: ThingSort) {
   font-size: 10px;
   white-space: nowrap;
 }
+/* its icon, not its pressing area, lines up with the page's edge */
+.sound {
+  margin-inline: -6px -11px;
+}
 .view:active {
   transform: scale(0.98);
 }
@@ -322,7 +348,7 @@ function pickSort(next: ThingSort) {
   color: #FAF9F7;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1023px) {
   .chrome {
     grid-template-columns: 1fr auto;
     gap: 8px 10px;
@@ -368,6 +394,9 @@ function pickSort(next: ThingSort) {
     min-width: 44px;
     min-height: 44px;
     padding: 0;
+  }
+  .sound {
+    margin-inline: -10px -13px;
   }
 }
 

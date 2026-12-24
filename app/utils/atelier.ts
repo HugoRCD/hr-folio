@@ -4,7 +4,7 @@ import { hall, reverb } from '@anaarsonist/ruido/effects'
 import type { Material } from '@anaarsonist/ruido/layers'
 import { air, knock, noise, struck, thud, tick, tone } from '@anaarsonist/ruido/layers'
 
-// What is on the bench: paper, a pencil, brass, and the chime's two gongs. Everything pitched is in
+// What is on the bench: paper, card, a pencil, brass, and the chime's two gongs. Everything pitched is in
 // C major pentatonic, so any cue can land on top of the chime (E then C) or of a run of links.
 const C5 = 523.25
 const E5 = 659.25
@@ -194,6 +194,21 @@ const cues = {
       air(1700, 420, { attack: 0.09, decay: 0.26, peak: 0.13, q: 0.7, offset: 0.12, pan: -0.3 }),
       fibres([0.06, 0.13, 0.21], 0.025),
       thud(190, { attack: 0.014, decay: 0.12, peak: 0.2, offset: 0.3 }),
+    ],
+  },
+
+  // --- card ---
+  // one card let go in the drawer; strong, it is drawn across the stage and set down
+  card: {
+    retrigger: 'stack',
+    minInterval: 0.045,
+    vary: { level: 0.12, time: 0.1 },
+    layers: [
+      noise({ color: 'pink', type: 'bandpass', frequency: 1150, q: 0.7, attack: 0.005, decay: 0.026, peak: 0.16 }),
+      knock(250, { attack: 0.004, decay: 0.03, peak: 0.05 }),
+      felt(C5, 0.02, 0.18),
+      air(520, 1500, { attack: 0.03, decay: 0.12, peak: 0.24, q: 0.7, from: 'strong' }),
+      thud(200, { attack: 0.01, decay: 0.07, peak: 0.24, offset: 0.1, from: 'strong' }),
     ],
   },
 

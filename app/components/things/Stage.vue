@@ -32,6 +32,7 @@ watch(() => item.slug, (next, prev) => {
   if (pi === items.length - 1 && ni === 0) dir.value = 1
   else if (pi === 0 && ni === items.length - 1) dir.value = -1
   else dir.value = ni > pi ? 1 : -1
+  cardSound(ni, { emphasis: 'strong', pan: dir.value * 0.25 })
 })
 
 function scrollDock(smooth = true) {

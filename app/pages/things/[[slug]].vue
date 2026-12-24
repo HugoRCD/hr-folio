@@ -84,7 +84,20 @@ function setSort(next: ThingSort) {
   refine(() => router.replace({ path: route.path, query: studioQuery({ sort: next }) }))
 }
 
+// a piece comes forward, or goes back to its place: heard at the press, or, with the browser's own
+// back and forward, as it happens
+let heard = false
+function sound(opened: boolean) {
+  playSound(opened ? 'open' : 'close')
+  heard = true
+}
+watch(() => Boolean(slug.value), (opened) => {
+  if (!heard) sound(opened)
+  heard = false
+})
+
 async function open(item: ThingItem) {
+  sound(true)
   if (view.value === 'list' && active.value !== item.slug) {
     // the piece is put on the stage first, so it is the stage that opens
     active.value = item.slug
@@ -95,6 +108,7 @@ async function open(item: ThingItem) {
 }
 
 function close() {
+  sound(false)
   const slug = selected.value?.slug
   if (!slug) {
     router.push({ path: '/things', query: studioQuery() })

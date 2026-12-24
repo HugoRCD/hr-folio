@@ -71,7 +71,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   document.addEventListener('click', onClick, { capture: true, passive: true })
 
   nuxtApp.$router.afterEach((to, was) => {
-    if (to.path !== was.path) playSound('turn')
+    // pages that share a key are one page: the things, and each piece brought forward from them
+    if (to.path !== was.path && !(to.meta.key && to.meta.key === was.meta.key)) playSound('turn')
   })
 
   // the crown and the sun's needle set the same hour: a tooth each quarter, a heavier one on the
@@ -87,7 +88,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const at = Math.floor(wallMinutes(instant, daylight.value?.place.timeZone ?? HOME_WHEREABOUTS.timeZone) / 15)
     if (at === tooth) return
     tooth = at
-    playSound('detent', { emphasis: at % 4 ? 'normal' : 'strong' })
+    stepSound('detent', { emphasis: at % 4 ? 'normal' : 'strong' })
   })
   watch(() => daylight.value?.dark, (dark) => {
     if (preview.value !== null) playSound('gong', { pitch: dark ? 0 : 4 })

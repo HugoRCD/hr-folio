@@ -44,7 +44,7 @@ watch(t, (v) => {
   held.value = v === HALF ? null : v
 })
 // a notch each twentieth of the band, a deeper one at the middle
-watch(() => Math.round(t.value * 20), notch => playSound('detent', { emphasis: notch === 10 ? 'strong' : 'normal' }))
+watch(() => Math.round(t.value * 20), notch => stepSound('detent', { emphasis: notch === 10 ? 'strong' : 'normal' }))
 onBeforeUnmount(() => {
   held.value = null
 })

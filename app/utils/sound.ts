@@ -54,6 +54,23 @@ export function playSound(name: SoundName, options?: PlayOptions): Handle | unde
   if (ruido && canSound()) return ruido.play(name, options)
 }
 
+let stepped = 0
+
+/** Play one of a series (teeth, cards): the quicker they come, the softer each one is. */
+export function stepSound(name: SoundName, options?: PlayOptions) {
+  const now = performance.now()
+  const volume = 0.35 + 0.65 * Math.min(1, (now - stepped) / 220)
+  stepped = now
+  playSound(name, { ...options, volume })
+}
+
+const CARDS = [7, 4, 2, 0, -3, -5, -3, 0, 2, 4]
+
+/** The card at `index` in a drawer: each has its own note, a step away from its neighbours'. */
+export function cardSound(index: number, options?: PlayOptions) {
+  stepSound('card', { ...options, pitch: CARDS[index % CARDS.length] })
+}
+
 let held: Handle | undefined
 let still: ReturnType<typeof setTimeout> | undefined
 
