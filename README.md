@@ -15,6 +15,7 @@ Minimal, content-driven portfolio built with [Nuxt](https://nuxt.com), [Nuxt UI]
 - **[Nuxt UI](https://ui.nuxt.com)** — components & theming
 - **[Nuxt Content](https://content.nuxt.com)** — markdown & JSON collections
 - **[Nuxt SEO](https://nuxtseo.com)** — meta, OG images, sitemap, robots
+- **[Ruido](https://ruido.ana.sh)** — interaction sounds, synthesized in the browser
 - **[MCP Toolkit](https://mcp-toolkit.nuxt.dev)** — AI-accessible content via Model Context Protocol
 - **[Vercel](https://vercel.com)** — hosting, analytics, speed insights
 

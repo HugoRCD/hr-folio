@@ -1,6 +1,6 @@
-// Sound on or off, one value for the whole page (the button and the chime under the page),
-// kept in a cookie for the next visit. Off by default.
-export function useHoverSound() {
+/** Sound on or off, one value for the whole page, kept in a cookie for the next visit. Off by default. */
+export function useSound() {
+  // the name it had when only links made a sound, so a choice already made is kept
   const cookie = useCookie<boolean>('hr_hover_sound', {
     default: () => false,
     sameSite: 'lax',
