@@ -16,9 +16,15 @@ export function useSound() {
 
   const toggle = () => setEnabled(!enabled.value)
 
+  /** Read the choice again from the cookie, which a prerendered page was made without. */
+  const restore = () => {
+    enabled.value = Boolean(cookie.value)
+  }
+
   return {
     enabled,
     setEnabled,
     toggle,
+    restore,
   }
 }

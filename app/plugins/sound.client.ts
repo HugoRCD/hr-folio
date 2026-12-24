@@ -6,14 +6,18 @@ import { wallMinutes } from '~/utils/daylight'
 const QUARTER = 15 * 60 * 1000
 
 export default defineNuxtPlugin((nuxtApp) => {
-  const { enabled } = useSound()
+  const { enabled, restore } = useSound()
   const repeater = useRepeater()
   let next: ReturnType<typeof setTimeout> | undefined
   let unbind: (() => void) | undefined
 
   // loaded with the sound off too: Safari only starts audio from the click itself, which leaves no
   // time to fetch anything once the button is pressed
+  let restoring = false
   onNuxtReady(async () => {
+    restoring = true
+    restore()
+    restoring = false
     const ruido = await loadSound().catch(() => undefined)
     if (!ruido) return
     ruido.setEnabled(enabled.value)
@@ -39,8 +43,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   // sync: the chime starts inside the click itself, which is what lets the browser play it
   watch(enabled, (on) => {
     loadSound().then(ruido => ruido.setEnabled(enabled.value)).catch(() => {})
-    if (on) repeater.chime()
-    else repeater.stop()
+    if (!on) repeater.stop()
+    else if (!restoring) repeater.chime()
     quarters()
   }, { flush: 'sync' })
 
