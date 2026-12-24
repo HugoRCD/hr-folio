@@ -11,7 +11,7 @@ const { data: page, error: pageError } = await useAsyncData<ContentCollectionIte
 )
 
 if (pageError.value || !page.value) {
-  throw createError({ statusCode: 404, statusMessage: 'Page not found' })
+  throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 }
 
 const { seo, socials, profile } = useFolioConfig()
