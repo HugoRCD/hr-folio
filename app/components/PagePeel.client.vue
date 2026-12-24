@@ -76,8 +76,29 @@ function union(id: string, labels = true) {
 }
 
 // the paper is heard from the side it is lifted on
-const paperSound = (name: 'rustle' | 'lift' | 'lay' | 'turn', emphasis?: 'subtle') =>
-  playSound(name, { emphasis, pan: corner.value[1] === 'r' ? 0.35 : -0.35 })
+const pan = () => (corner.value[1] === 'r' ? 0.35 : -0.35)
+const paperSound = (name: 'rustle' | 'lift' | 'lay', options?: { emphasis?: 'subtle', volume?: number, pitch?: number }) =>
+  playSound(name, { ...options, pan: pan() })
+
+// While it is lifted the sheet is heard at the speed it really moves, whoever moves it: the hand, or
+// the spring that lays it down. `null` when it has just been picked up, or put at another corner.
+let heard: { x: number, y: number, t: number } | null = null
+let fall = 0 // how far the corner has to fall, while it does
+watch([() => p.x, () => p.y], () => {
+  if (mode.value !== 'lifted') return
+  const t = performance.now()
+  // asked for less motion, the sheet is put down in one step: that is no speed
+  if (heard && (dragging.value || !reduced)) slidePaper(Math.hypot(p.x - heard.x, p.y - heard.y) / Math.max(0.004, (t - heard.t) / 1000), pan())
+  heard = { x: p.x, y: p.y, t }
+  // the last of a spring's way is too slow to see: the sheet is down before it has settled
+  if (fall && closing && Math.hypot(p.x - target.x, p.y - target.y) < Math.max(3, fall * 0.04)) land()
+})
+// the higher it fell from, the heavier it lands
+function land() {
+  const height = Math.min(1, fall / 800)
+  fall = 0
+  if (height > 0.04) paperSound('lay', { volume: 0.2 + 0.8 * height, pitch: 5 * (1 - height) })
+}
 
 const place = (q: Pt) => {
   p.x = q.x
@@ -275,7 +296,8 @@ function lift() {
   if (mode.value === 'lifted') return
   underside.value?.build()
   mode.value = 'lifted'
-  paperSound('lift', peeking ? 'subtle' : undefined)
+  heard = null
+  paperSound('lift', { emphasis: peeking ? 'subtle' : undefined })
   // the page is held: it does not scroll under the hand (the clip is in page coordinates, and a
   // scroll would leave it a frame behind). Scrollbars are hidden site-wide, so nothing shifts.
   document.documentElement.style.overflow = 'hidden'
@@ -291,13 +313,15 @@ let closing = false
 function rest() {
   if (closing) return // already on its way down: another wheel tick changes nothing
   closing = true
-  if (mode.value === 'lifted') paperSound('lay', peeking ? 'subtle' : undefined)
   peeking = null
   peek.value = null
   open.value = false
   settled.value = false
   const k = corner.value
-  settleTo(atLegs(k === HOME ? REST : 0.5), () => {
+  const down = atLegs(k === HOME ? REST : 0.5)
+  fall = mode.value === 'lifted' ? Math.hypot(p.x - down.x, p.y - down.y) : 0
+  if (reduced) land()
+  settleTo(down, () => {
     closing = false
     if (open.value || dragging.value) return
     mode.value = 'rest'
@@ -382,7 +406,6 @@ const turned = (): Pt => ({ x: 2 * TURN - view.value.w, y: view.value.h })
 const settled = ref(false)
 function turnOver() {
   open.value = true
-  paperSound('turn')
   settleTo(turned(), () => (settled.value = open.value), 0.86, 120)
 }
 // the tab comes out as the sheet comes to rest, not once the spring has spent its last pixel
@@ -404,8 +427,6 @@ function onTouchEnd(e: TouchEvent) {
   if (dx > 56 && Math.abs(dx) > Math.abs(dy) * 1.5) rest()
 }
 
-const RUSTLE = 34 // px of pull between two rustles
-let travel = 0
 let grab = { x: 0, y: 0 }
 let down = { x: 0, y: 0, t: 0, wasOpen: false }
 function onDown(e: PointerEvent, k: Corner = corner.value) {
@@ -427,14 +448,7 @@ function onDown(e: PointerEvent, k: Corner = corner.value) {
 function onMove(e: PointerEvent) {
   if (!dragging.value) return
   const { w, h } = view.value
-  const was = { x: p.x, y: p.y }
   place({ x: Math.min(w * 1.2, Math.max(-w * 0.2, e.clientX + grab.x)), y: Math.min(h * 1.2, Math.max(-h * 0.2, e.clientY + grab.y)) })
-  // it rustles with the distance it is pulled, not with time: held still, it is quiet
-  travel += Math.hypot(p.x - was.x, p.y - was.y)
-  if (travel > RUSTLE) {
-    travel = 0
-    paperSound('rustle')
-  }
 }
 function onUp(e?: PointerEvent) {
   if (!dragging.value) return
@@ -481,7 +495,7 @@ function onEnter(k: Corner) {
     corner.value = k
     place(atLegs(0.5))
   }
-  paperSound('rustle', 'subtle')
+  paperSound('rustle')
   settleTo(atLegs(HOVER), prepare)
 }
 function onLeave(k: Corner) {

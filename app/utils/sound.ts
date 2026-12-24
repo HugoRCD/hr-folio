@@ -4,12 +4,14 @@ import type { SoundName } from './atelier'
 type Ruido = typeof import('@anaarsonist/ruido')
 
 let ruido: Ruido | undefined
+let bench: typeof import('./atelier') | undefined
 let loading: Promise<Ruido> | undefined
 
 /** Load Ruido and the site's theme, in a chunk of their own. */
 export function loadSound() {
-  loading ??= Promise.all([import('@anaarsonist/ruido'), import('./atelier')]).then(([engine, { atelier }]) => {
-    engine.setTheme(atelier)
+  loading ??= Promise.all([import('@anaarsonist/ruido'), import('./atelier')]).then(([engine, theme]) => {
+    engine.setTheme(theme.atelier)
+    bench = theme
     ruido = engine
     return engine
   }).catch((error) => {
@@ -35,6 +37,21 @@ export const canSound = () => navigator.userActivation?.hasBeenActive !== false
 /** Play one of the site's sounds. Silent while the sound is off. */
 export function playSound(name: SoundName, options?: PlayOptions): Handle | undefined {
   if (ruido && canSound()) return ruido.play(name, options)
+}
+
+let held: Handle | undefined
+let still: ReturnType<typeof setTimeout> | undefined
+
+/** The paper being moved, at `speed` px/s: call it on every frame it moves. It lets go once it is still. */
+export function slidePaper(speed: number, pan = 0) {
+  if (!ruido?.isEnabled() || !canSound()) return
+  if (!held?.playing) held = ruido.start('sheet' satisfies SoundName, { pan })
+  bench?.moveSheet(speed)
+  clearTimeout(still)
+  still = setTimeout(() => {
+    held?.release()
+    held = undefined
+  }, 200)
 }
 
 // two octaves of the pentatonic, in semitones, walked up and down without ever running out
