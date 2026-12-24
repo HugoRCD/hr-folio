@@ -62,7 +62,7 @@ export function hearDrawing(root: Element | null | undefined, from?: () => { x: 
   let last = 0
   const frame = (now: number) => {
     if (runs.get(root) !== run) return
-    marks ??= root.getAnimations({ subtree: true }).flatMap(a => mark(a) ?? [])
+    marks ??= root.getAnimations({ subtree: true }).flatMap(a => (a.playState === 'running' && mark(a)) || [])
     const dt = Math.max(0.004, (now - last) / 1000)
     last = now
     const hands = { pencil: { speed: 0, x: 0, volume: 1 }, eraser: { speed: 0, x: 0, volume: 1 } }

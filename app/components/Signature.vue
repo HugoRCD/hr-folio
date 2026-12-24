@@ -38,6 +38,13 @@ const height = `${(signatureOrigin.height / 1000) * size}px`
 const INK_MARGIN = 48 // units of padding the generator leaves around the ink
 const inset = `${(INK_MARGIN / 1000) * size}px`
 
+let raf = 0
+let cap: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  clearTimeout(cap)
+})
+
 function write() {
   const svg = root.value
   if (!svg) return
@@ -65,15 +72,15 @@ function write() {
     if (ink) moveHand('nib', ink / Math.max(0.004, (now - last) / 1000), { pan })
     last = now
     if (t < pace + 0.05) {
-      requestAnimationFrame(frame)
+      raf = requestAnimationFrame(frame)
     } else {
       state.value = 'done'
-      setTimeout(playSound, 260, 'cap')
+      cap = setTimeout(playSound, 260, 'cap')
       seenSinceLoad('signed', true)
       emit('done')
     }
   }
-  requestAnimationFrame(frame)
+  raf = requestAnimationFrame(frame)
 }
 
 defineExpose({ write })

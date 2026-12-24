@@ -19,6 +19,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     restoring = false
     const ruido = await loadSound().catch(() => undefined)
     ruido?.setEnabled(enabled.value)
+    if (enabled.value) resumeWatch()
   })
 
   function quarters() {
@@ -35,14 +36,17 @@ export default defineNuxtPlugin((nuxtApp) => {
   // left on from a last visit: the browser stays silent until the first click or key press here
   const wake = () => {
     noteGesture()
-    if (enabled.value) unlockSound()
+    if (enabled.value) unlockSound().then(resumeWatch)
   }
   window.addEventListener('click', wake, { once: true, capture: true })
   window.addEventListener('keydown', wake, { once: true, capture: true })
 
   // sync: the chime starts inside the click itself, which is what lets the browser play it
   watch(enabled, (on) => {
-    loadSound().then(ruido => ruido.setEnabled(enabled.value)).catch(() => {})
+    loadSound().then((ruido) => {
+      ruido.setEnabled(enabled.value)
+      if (enabled.value) resumeWatch()
+    }).catch(() => {})
     if (!on) repeater.stop()
     else if (!restoring) repeater.chime()
     quarters()

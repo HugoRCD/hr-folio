@@ -1585,6 +1585,7 @@ onBeforeUnmount(() => {
   }
   .shown .draw,
   .shown .draw line,
+  .shown .construction.draw line,
   .shown .fade {
     animation-duration: 0s;
     animation-delay: 0s;

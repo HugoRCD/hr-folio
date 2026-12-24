@@ -38,12 +38,25 @@ export const noteGesture = () => {
 /** Whether the visitor has clicked or typed yet: nothing is played before that. */
 export const canSound = () => navigator.userActivation?.hasBeenActive ?? gestured
 
+// where the clipboard can't be written to directly: a page that isn't served securely, an older browser
+function copySelected(text: string) {
+  const field = document.createElement('textarea')
+  field.value = text
+  field.readOnly = true
+  field.style.cssText = 'position:fixed;opacity:0'
+  document.body.append(field)
+  field.select()
+  const copied = document.execCommand('copy')
+  field.remove()
+  return copied
+}
+
 /** Copy a text, and be heard only once it is really on the clipboard. */
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
   } catch {
-    return false
+    if (!copySelected(text)) return false
   }
   playSound('success')
   return true
@@ -84,6 +97,11 @@ export async function hearWatch(on: boolean) {
   await unlockSound()
   await new Promise(resolve => setTimeout(resolve, 150))
   if (listening && !ear) ear = ruido.start('watch' satisfies SoundName)
+}
+
+/** The sound has just become available: whoever was already listening to the movement hears it. */
+export const resumeWatch = () => {
+  if (listening && !ear?.playing) hearWatch(true)
 }
 
 const held = new Map<Tool, { handle: Handle, still?: ReturnType<typeof setTimeout> }>()
