@@ -37,6 +37,7 @@ const COLLAPSE_THRESHOLD = 15
 const lines = computed(() => (props.code || '').split('\n').length)
 const isLong = computed(() => lines.value > COLLAPSE_THRESHOLD)
 const isCollapsed = ref(true)
+watch(isCollapsed, collapsed => playSound(collapsed ? 'close' : 'open'))
 const showCollapse = computed(() => isLong.value && isCollapsed.value)
 </script>
 
@@ -54,6 +55,7 @@ const showCollapse = computed(() => isLong.value && isCollapsed.value)
       size="xs"
       class="absolute right-2 top-2 z-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       :aria-label="copied ? 'Copied' : 'Copy'"
+      data-ruido="success"
       @click="copy(props.code || '')"
     />
 

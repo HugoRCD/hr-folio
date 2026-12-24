@@ -52,11 +52,13 @@ function onDown(e: PointerEvent) {
   const el = e.currentTarget as Element
   el.setPointerCapture(e.pointerId)
   pulled.value = true
+  playSound('toggle')
   const y0 = e.clientY
   const m0 = m.value
   const move = (ev: PointerEvent) => setTo(m0 + (y0 - ev.clientY) * PER_PX)
   const up = () => {
     pulled.value = false
+    playSound('toggle', { pitch: -3 })
     el.removeEventListener('pointermove', move)
     el.removeEventListener('pointerup', up)
     el.removeEventListener('pointercancel', up)

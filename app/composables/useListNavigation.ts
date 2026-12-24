@@ -42,6 +42,10 @@ export function useListNavigation(
 
   useEventListener('keydown', onKeydown)
 
+  watch(highlightedIndex, (index, was) => {
+    if (index >= 0) traceSound(index > was ? -1 : 1)
+  })
+
   watch(items, () => {
     highlightedIndex.value = -1
   })

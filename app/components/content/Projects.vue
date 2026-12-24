@@ -188,6 +188,7 @@ onBeforeUnmount(() => listObserver?.disconnect())
           v-for="tab in tabs"
           :key="tab.key"
           role="tab"
+          data-ruido="select"
           :aria-selected="activeTab === tab.key"
           class="tab flex items-center gap-2 text-left font-mono text-[10px] uppercase leading-6 tracking-[0.08em]"
           :class="{ active: activeTab === tab.key }"

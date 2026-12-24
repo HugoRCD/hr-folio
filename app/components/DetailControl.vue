@@ -39,6 +39,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 watch(detail, (level) => {
+  // a step up the scale for each level of detail
+  playSound('select', { pitch: [0, 2, 4, 7][level] })
   try {
     localStorage.setItem(STORE, String(level))
   } catch {
