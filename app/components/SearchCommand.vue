@@ -171,7 +171,7 @@ watch(isOpen, (open) => {
     }"
   >
     <template #content>
-      <div class="index-sheet" @keydown.up="playSound('detent')" @keydown.down="playSound('detent')">
+      <div class="index-sheet" @beforeinput="writeSound" @keydown.up="playSound('detent')" @keydown.down="playSound('detent')">
         <span class="crop tl" aria-hidden="true" /><span class="crop tr" aria-hidden="true" />
         <span class="crop bl" aria-hidden="true" /><span class="crop br" aria-hidden="true" />
         <div class="index-head" aria-hidden="true">
@@ -185,7 +185,6 @@ watch(isOpen, (open) => {
           :placeholder
           icon=""
           :close="false"
-          :input="{ 'data-ruido': 'type' } as object"
           class="min-h-0"
           :groups
           size="sm"

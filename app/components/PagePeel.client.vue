@@ -88,7 +88,7 @@ watch([() => p.x, () => p.y], () => {
   if (mode.value !== 'lifted') return
   const t = performance.now()
   // asked for less motion, the sheet is put down in one step: that is no speed
-  if (heard && (dragging.value || !reduced)) slidePaper(Math.hypot(p.x - heard.x, p.y - heard.y) / Math.max(0.004, (t - heard.t) / 1000), pan())
+  if (heard && (dragging.value || !reduced)) moveHand('sheet', Math.hypot(p.x - heard.x, p.y - heard.y) / Math.max(0.004, (t - heard.t) / 1000), { pan: pan() })
   heard = { x: p.x, y: p.y, t }
   // the last of a spring's way is too slow to see: the sheet is down before it has settled
   if (fall && closing && Math.hypot(p.x - target.x, p.y - target.y) < Math.max(3, fall * 0.04)) land()

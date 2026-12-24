@@ -4,7 +4,7 @@ import { hall, reverb } from '@anaarsonist/ruido/effects'
 import type { Material } from '@anaarsonist/ruido/layers'
 import { air, knock, noise, struck, thud, tick, tone } from '@anaarsonist/ruido/layers'
 
-// What is on the bench: paper, card, a pencil, brass, and the chime's two gongs. Everything pitched is in
+// What is on the bench: paper, card, a pencil and its eraser, a pen, a rubber stamp, brass, and the chime's two gongs. Everything pitched is in
 // C major pentatonic, so any cue can land on top of the chime (E then C) or of a run of links.
 const C5 = 523.25
 const E5 = 659.25
@@ -80,38 +80,69 @@ const watch = defineLayer('watch', {}, { attack: 0.18, sustain: 1, release: 0.22
   return chain.voice([beats])
 })
 
-// --- the sheet in hand: held for as long as it moves, as loud and as bright as it is fast ---
-let hand: { context: BaseAudioContext, level: AudioParam, tone: AudioParam } | undefined
-const FULL_SPEED = 4500 // px/s: the page let go from the middle of a laptop's screen
+// --- what the hand moves: held for as long as it moves, as loud and as bright as it is fast -------
+// `full`: the px/s it is loudest at. `grain`: how fast the paper's tooth goes by, still and at speed.
+const TOOLS = {
+  sheet: { full: 4500, curve: 0.9, color: 'pink', floor: 180, tone: [420, 1900], grain: [0.02, 0], tooth: 24, depth: 1.4 },
+  pencil: { full: 1400, curve: 0.55, color: 'white', floor: 700, tone: [1400, 1300], grain: [0.12, 0.3], tooth: 160, depth: 1.6, desk: 290 },
+  eraser: { full: 900, curve: 0.5, color: 'pink', floor: 260, tone: [700, 700], grain: [0.05, 0.08], tooth: 60, depth: 1.2, desk: 190, strokes: 6.5 },
+  nib: { full: 520, curve: 0.6, color: 'white', floor: 1300, tone: [1900, 1300], grain: [0.3, 0.5], tooth: 320, depth: 2 },
+  finger: { full: 3600, curve: 0.7, color: 'pink', floor: 220, tone: [500, 900], grain: [0.04, 0.05], tooth: 40, depth: 0.9, desk: 160 },
+} satisfies Record<string, {
+  full: number, curve: number, color: 'white' | 'pink', floor: number, tone: [number, number]
+  grain: [number, number], tooth: number, depth: number
+  /** Hz: the desk under the paper, which answers */
+  desk?: number
+  /** back and forth, this many times a second */
+  strokes?: number
+}>
+export type Tool = keyof typeof TOOLS
 
-const sheet = defineLayer('sheet', {}, { attack: 0.02, sustain: 1, release: 0.25, peak: 1 }, (rc, env) => {
+const inHand: Partial<Record<Tool, { context: BaseAudioContext, level: AudioParam, tone: AudioParam, grain: AudioParam, side: AudioParam }>> = {}
+
+const tool = (name: Tool) => defineLayer(name, {}, { attack: 0.02, sustain: 1, release: 0.25, peak: 1 }, (rc, env) => {
   const { context, time } = rc
+  const { color, floor, tooth, depth: rough, grain: [still], desk, strokes }: typeof TOOLS[Tool] & { desk?: number, strokes?: number } = TOOLS[name]
   const chain = buildChain(rc, {}, env)
   const level = new GainNode(context, { gain: 0 })
+  const side = new StereoPannerNode(context)
   const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 300, Q: 0.2 })
-  const paper = new AudioBufferSourceNode(context, { buffer: rc.noise('pink'), loop: true })
+  const paper = new AudioBufferSourceNode(context, { buffer: rc.noise(color), loop: true })
   // its grain: the same noise slowed to a flutter, so it brushes rather than hisses
-  const flutter = new AudioBufferSourceNode(context, { buffer: rc.noise('pink'), loop: true, playbackRate: 0.02 })
-  const depth = new GainNode(context, { gain: 1.4 })
+  const flutter = new AudioBufferSourceNode(context, { buffer: rc.noise('pink'), loop: true, playbackRate: still })
+  const depth = new GainNode(context, { gain: rough })
   const grain = new GainNode(context, { gain: 1 })
-  flutter.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 24 })).connect(depth).connect(grain.gain)
-  paper.connect(new BiquadFilterNode(context, { type: 'highpass', frequency: 180, Q: 0.3 })).connect(tone).connect(grain).connect(level).connect(chain.input)
+  flutter.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: tooth })).connect(depth).connect(grain.gain)
+  paper.connect(new BiquadFilterNode(context, { type: 'highpass', frequency: floor, Q: 0.3 })).connect(tone).connect(grain)
+  if (desk) paper.connect(new BiquadFilterNode(context, { type: 'bandpass', frequency: desk, Q: 1.4 })).connect(new GainNode(context, { gain: 0.5 })).connect(grain)
+  grain.connect(level).connect(side).connect(chain.input)
+  const sources: AudioScheduledSourceNode[] = [paper, flutter]
   paper.start(time, rc.random() * 2)
   flutter.start(time, rc.random() * 2)
-  hand = { context, level: level.gain, tone: tone.frequency }
-  return chain.voice([paper, flutter])
+  if (strokes) {
+    const back = new OscillatorNode(context, { frequency: strokes })
+    back.connect(new GainNode(context, { gain: 0.6 })).connect(grain.gain)
+    back.start(time)
+    sources.push(back)
+  }
+  inHand[name] = { context, level: level.gain, tone: tone.frequency, grain: flutter.playbackRate, side: side.pan }
+  return chain.voice(sources)
 })
 
-/** Tell the sheet in hand how fast it is moving, in px/s. It falls quiet by itself when no one does. */
-export function moveSheet(speed: number) {
+/** Tell the tool in hand how fast it is moving, in px/s, and where. It falls quiet by itself when no one does. */
+export function moveTool(name: Tool, speed: number, { pan = 0, volume = 1 } = {}) {
+  const hand = inHand[name]
   if (!hand) return
-  const { context, level, tone } = hand
+  const { full, curve, tone: [dull, bright], grain: [still, quick] } = TOOLS[name]
+  const { context, level, tone, grain, side } = hand
   const now = context.currentTime
-  const s = Math.min(1, speed / FULL_SPEED)
+  const s = Math.min(1, speed / full)
   level.cancelScheduledValues(now)
   tone.cancelScheduledValues(now)
-  level.setTargetAtTime(s ** 0.9, now, 0.022)
-  tone.setTargetAtTime(420 + 1900 * s ** 0.7, now, 0.03)
+  level.setTargetAtTime(volume * s ** curve, now, 0.022)
+  tone.setTargetAtTime(dull + bright * s ** 0.7, now, 0.03)
+  grain.setTargetAtTime(still + quick * s, now, 0.03)
+  side.setTargetAtTime(pan, now, 0.03)
   level.setTargetAtTime(0, now + 0.05, 0.05)
 }
 
@@ -139,14 +170,46 @@ const cues = {
       knock(215, { attack: 0.003, decay: 0.04, peak: 0.15 }),
     ],
   },
+  // a letter written: a stroke or two of graphite
   type: {
-    minInterval: 0.03,
-    vary: { pitch: 0.05, level: 0.14 },
+    minInterval: 0.035,
+    vary: { pitch: 0.12, level: 0.2, time: 0.25 },
     layers: [
-      noise({ type: 'bandpass', frequency: 1700, q: 1, attack: 0.002, decay: 0.009, peak: 0.08 }),
-      noise({ color: 'pink', type: 'bandpass', frequency: 640, q: 2, attack: 0.0025, decay: 0.022, peak: 0.36 }),
-      knock(170, { attack: 0.003, decay: 0.03, peak: 0.1 }),
-      thud(150, { attack: 0.004, decay: 0.05, peak: 0.4, from: 'strong' }),
+      noise({ type: 'bandpass', frequency: 1850, q: 0.8, attack: 0.008, decay: 0.03, peak: 0.08 }),
+      noise({ type: 'bandpass', frequency: 1450, q: 0.8, attack: 0.01, decay: 0.038, peak: 0.09, offset: 0.05 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 420, q: 1.4, attack: 0.004, decay: 0.03, peak: 0.2 }),
+      knock(190, { attack: 0.003, decay: 0.022, peak: 0.07 }),
+    ],
+  },
+  // and one taken back
+  rubout: {
+    gain: 1.6,
+    minInterval: 0.05,
+    vary: { pitch: 0.1, level: 0.15, time: 0.15 },
+    layers: [
+      noise({ color: 'pink', type: 'bandpass', frequency: 780, q: 0.7, attack: 0.018, decay: 0.04, peak: 0.2 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 980, q: 0.7, attack: 0.018, decay: 0.045, peak: 0.16, offset: 0.075 }),
+    ],
+  },
+  pencil: { gain: 0.05, room: 1.2, minInterval: 0, layers: [tool('pencil')] },
+  eraser: { gain: 0.07, room: 1.2, minInterval: 0, layers: [tool('eraser')] },
+  nib: { gain: 0.05, room: 1.2, minInterval: 0, layers: [tool('nib')] },
+  finger: { gain: 0.13, room: 1.2, minInterval: 0, layers: [tool('finger')] },
+  // the crumbs, swept off with the side of the hand
+  dust: {
+    gain: 2.2,
+    layers: [
+      air(1300, 560, { attack: 0.05, decay: 0.11, peak: 0.12, q: 0.6, pan: -0.15 }),
+      air(1500, 620, { attack: 0.05, decay: 0.15, peak: 0.1, q: 0.6, offset: 0.19, pan: 0.2 }),
+      fibres([0.05, 0.12, 0.25, 0.31], 0.02),
+    ],
+  },
+  // the cap back on the pen
+  cap: {
+    layers: [
+      knock(360, { attack: 0.002, decay: 0.02, peak: 0.08 }),
+      tick(2600, { q: 2, attack: 0.001, decay: 0.005, peak: 0.1, offset: 0.034 }),
+      knock(590, { attack: 0.0015, decay: 0.024, peak: 0.13, offset: 0.034 }),
     ],
   },
 
@@ -178,14 +241,17 @@ const cues = {
       felt(G5, 0.03, 0.26, 0.03),
     ],
   },
+  // a rubber stamp: down on the paper, and off the ink
   success: {
-    room: 2.2,
+    room: 1.8,
     retrigger: 'stack',
     layers: [
-      knock(170, { attack: 0.004, decay: 0.05, peak: 0.1 }),
-      brass(C5 * 2, 0.046, 0.7, 0.03),
-      brass(E5 * 2, 0.042, 0.8, 0.11),
-      brass(G5 * 2, 0.034, 1.1, 0.19),
+      thud(190, { attack: 0.003, decay: 0.07, peak: 0.2 }),
+      knock(185, { attack: 0.003, decay: 0.05, peak: 0.1 }),
+      knock(430, { attack: 0.002, decay: 0.026, peak: 0.1 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 950, q: 0.7, attack: 0.003, decay: 0.03, peak: 0.22 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 1900, q: 0.8, attack: 0.008, decay: 0.022, peak: 0.07, offset: 0.14 }),
+      felt(G5, 0.022, 0.34, 0.14),
     ],
   },
 
@@ -211,7 +277,7 @@ const cues = {
     gain: 0.16,
     room: 1.6,
     minInterval: 0,
-    layers: [sheet],
+    layers: [tool('sheet')],
   },
   // the corner turning up under the pointer
   rustle: {

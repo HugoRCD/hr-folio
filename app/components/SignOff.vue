@@ -21,15 +21,30 @@ onMounted(() => {
     if (!entry?.isIntersecting) return
     io.disconnect()
     state.value = 'ruling'
+    nextTick(() => hearDrawing(root.value?.querySelector('.rule')))
     setTimeout(() => ink.value?.write(), PEN_DELAY)
   }, { threshold: 0.6 })
   io.observe(root.value)
 })
+
+// the name can be signed again, by pressing it
+function again() {
+  if (state.value !== 'signed' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  state.value = 'ruling'
+  ink.value?.write()
+}
 </script>
 
 <template>
   <div ref="root" class="sign-off" data-part="app/components/SignOff.vue" :class="{ still }" :data-state="state">
-    <Signature ref="ink" class="relative z-[1]" manual align="end" @done="state = 'signed'" />
+    <Signature
+      ref="ink"
+      class="relative z-[1] cursor-pointer"
+      manual
+      align="end"
+      @click="again"
+      @done="state = 'signed'"
+    />
     <!-- at 64px the baseline is 466 units (29.8px) above the drawing's foot: the line goes up to 5px under it, so the name sits just above it -->
     <p class="label relative ml-auto -mt-[25px] mb-[24px] flex h-px w-1/2 items-center gap-3" aria-hidden="true">
       <span class="-mt-px font-mono text-[10px] uppercase tracking-[0.08em] text-muted">Signed</span>

@@ -1,5 +1,5 @@
 import type { Handle, PlayOptions } from '@anaarsonist/ruido'
-import type { SoundName } from './atelier'
+import type { SoundName, Tool } from './atelier'
 
 type Ruido = typeof import('@anaarsonist/ruido')
 
@@ -86,19 +86,29 @@ export async function hearWatch(on: boolean) {
   if (listening && !ear) ear = ruido.start('watch' satisfies SoundName)
 }
 
-let held: Handle | undefined
-let still: ReturnType<typeof setTimeout> | undefined
+const held = new Map<Tool, { handle: Handle, still?: ReturnType<typeof setTimeout> }>()
 
-/** The paper being moved, at `speed` px/s: call it on every frame it moves. It lets go once it is still. */
-export function slidePaper(speed: number, pan = 0) {
-  if (!ruido?.isEnabled() || !canSound()) return
-  if (!held?.playing) held = ruido.start('sheet' satisfies SoundName, { pan })
-  bench?.moveSheet(speed)
-  clearTimeout(still)
-  still = setTimeout(() => {
-    held?.release()
-    held = undefined
+/** Whether anything would be heard right now. */
+export const hearing = () => Boolean(ruido?.isEnabled() && canSound())
+
+/** A tool or the paper moving at `speed` px/s: call it on every frame it moves. It lets go once it is still. */
+export function moveHand(tool: Tool, speed: number, at?: { pan?: number, volume?: number }) {
+  if (!ruido || !hearing()) return
+  let hand = held.get(tool)
+  if (!hand?.handle.playing) held.set(tool, hand = { handle: ruido.start(tool satisfies SoundName), still: hand?.still })
+  bench?.moveTool(tool, speed, at)
+  clearTimeout(hand.still)
+  hand.still = setTimeout(() => {
+    hand.handle.release()
+    held.delete(tool)
   }, 200)
+}
+
+/** What is typed, in pencil: a letter is written, or rubbed out. For `beforeinput`. */
+export function writeSound(event: Event) {
+  const { inputType, data } = event as InputEvent
+  if (inputType.startsWith('delete')) playSound('rubout')
+  else if (data?.trim()) playSound('type')
 }
 
 // two octaves of the pentatonic, in semitones, walked up and down without ever running out

@@ -108,7 +108,7 @@ defineExpose({ searchInput })
             :placeholder="`in ${count} ${noun}`"
             spellcheck="false"
             autocomplete="off"
-            data-ruido="type"
+            @beforeinput="writeSound"
             @input="emit('update:search', ($event.target as HTMLInputElement).value)"
           >
           <button type="button" class="esc" tabindex="-1" @click="isOpen = false">esc</button>
