@@ -125,17 +125,22 @@ const hoveredProject = ref<string | null>(null)
 const cursorX = ref(0)
 const cursorY = ref(0)
 const preloadedImages = new Set<string>()
+const PREVIEW = { width: 288, format: 'webp' }
 
 function getScreenshot(project: { name: string, screenshotUrl?: string }) {
   if (project.screenshotUrl) return project.screenshotUrl
   return `/works/${project.name.toLowerCase().replace(/\s+/g, '-')}.png`
 }
 
+// the very image the preview shows, not its full-size original; a touch screen has no preview
+const image = useImage()
 function preloadImage(src: string) {
-  if (preloadedImages.has(src)) return
+  if (preloadedImages.has(src) || matchMedia('(hover: none)').matches) return
   preloadedImages.add(src)
+  const { src: small, srcset } = image.getSizes(src, { modifiers: PREVIEW })
   const img = new Image()
-  img.src = src
+  if (srcset) img.srcset = srcset
+  img.src = small ?? src
 }
 
 function onMouseMove(e: MouseEvent) {
@@ -258,8 +263,8 @@ onBeforeUnmount(() => listObserver?.disconnect())
           <NuxtImg
             :src="getScreenshot(displayedProjects.find(p => p.name === hoveredProject)!)"
             :alt="hoveredProject"
-            format="webp"
-            width="288"
+            :format="PREVIEW.format"
+            :width="PREVIEW.width"
             class="block w-full"
           />
         </div>

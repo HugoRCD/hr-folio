@@ -87,6 +87,14 @@ let drawnOnce = false
 function invalidate() {
   builtFor = ''
 }
+// Another page: the copy of the last one is let go, once the paper hides it.
+watch([() => route.path, () => active], ([path, lifted]) => {
+  if (lifted || !builtFor || builtFor === path) return
+  stopSteps()
+  steps = []
+  invalidate()
+  drawing.value?.replaceChildren()
+})
 
 /** Everything the page shows when it is lifted: the copy, and what Vercel knows about the request. */
 function build() {
@@ -288,7 +296,7 @@ const block = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="underside">
+  <div ref="root" class="underside" :class="{ covered: !active }">
     <div ref="drawing" class="drawing" aria-hidden="true" inert />
 
     <PeelMechanism ref="mechanism" :uncovered :running="active" />
@@ -386,6 +394,22 @@ const block = computed(() => {
 </template>
 
 <style scoped>
+/* Nothing is painted under the paper: the masked copy and the fixed grid slowed every scroll unseen.
+   Not on the root, which would then hold the fixed data block and have it measured out of place. */
+.underside.covered {
+  background: none;
+}
+.covered > :is(.drawing, .mechanism, .tags) {
+  content-visibility: hidden;
+}
+/* the mask is the copy's own, painted even while its contents are not; it is set inline */
+.covered > .drawing {
+  mask-image: none !important;
+}
+.covered > .data {
+  visibility: hidden;
+}
+
 /* The red under the page: the ink of the signature, as a ground, on a faint drafting grid that
    stays put with the window, like the paper it is drawn on. */
 .underside {
