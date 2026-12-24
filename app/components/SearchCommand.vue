@@ -4,7 +4,6 @@ import type { CommandPaletteGroup } from '@nuxt/ui'
 const isOpen = ref(false)
 const paletteQuery = ref('')
 const router = useRouter()
-const { copy } = useClipboard()
 
 const { data: articles } = await useFetch<FolioWritingListItem[]>('/api/folio/writing', {
   key: 'folio-writing-cmd',
@@ -125,13 +124,11 @@ function onSelect(item: any) {
     return
   }
   if (item.action === 'copy-mcp-url') {
-    copy(mcpUrl)
-    playSound('success')
+    copyText(mcpUrl)
     return
   }
   if (item.action === 'copy-skills-cmd') {
-    copy(skillsCmd)
-    playSound('success')
+    copyText(skillsCmd)
     return
   }
 

@@ -15,7 +15,10 @@ const props = defineProps<{
   class?: string
 }>()
 
-const { copy, copied } = useClipboard({ legacy: true })
+const copied = refAutoReset(false, 1500)
+async function copy() {
+  copied.value = await copyText(props.code || '')
+}
 const appConfig = useAppConfig() as Record<string, any>
 
 const icons = computed(() => defu(appConfig.ui?.prose?.codeIcon || {}, codeIconTheme) as Record<string, string>)
@@ -55,8 +58,7 @@ const showCollapse = computed(() => isLong.value && isCollapsed.value)
       size="xs"
       class="absolute right-2 top-2 z-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
       :aria-label="copied ? 'Copied' : 'Copy'"
-      data-ruido="success"
-      @click="copy(props.code || '')"
+      @click="copy"
     />
 
     <div class="relative" :class="showCollapse && 'max-h-[360px] overflow-hidden'">

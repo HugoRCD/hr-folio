@@ -7,10 +7,11 @@ let ruido: Ruido | undefined
 let bench: typeof import('./atelier') | undefined
 let loading: Promise<Ruido> | undefined
 
-/** Load Ruido and the site's theme, in a chunk of their own. */
+/** Load Ruido and the site's theme, in a chunk of their own, and listen for `data-ruido`. */
 export function loadSound() {
   loading ??= Promise.all([import('@anaarsonist/ruido'), import('./atelier')]).then(([engine, theme]) => {
     engine.setTheme(theme.atelier)
+    engine.bind()
     bench = theme
     ruido = engine
     return engine
@@ -23,16 +24,30 @@ export function loadSound() {
 
 /** Start the audio from a click or a key press; `false` if the browser won't within 400ms. */
 export async function unlockSound() {
+  const started = loadSound().then(engine => engine.unlock()).catch(() => false)
+  return await Promise.race([started, new Promise<false>(resolve => setTimeout(resolve, 400, false))])
+}
+
+let gestured = false
+
+/** Note a first click or key press, for the browsers that don't keep count (see canSound). */
+export const noteGesture = () => {
+  gestured = true
+}
+
+/** Whether the visitor has clicked or typed yet: nothing is played before that. */
+export const canSound = () => navigator.userActivation?.hasBeenActive ?? gestured
+
+/** Copy a text, and be heard only once it is really on the clipboard. */
+export async function copyText(text: string) {
   try {
-    const engine = await loadSound()
-    return await Promise.race([engine.unlock(), new Promise<false>(resolve => setTimeout(resolve, 400, false))])
+    await navigator.clipboard.writeText(text)
   } catch {
     return false
   }
+  playSound('success')
+  return true
 }
-
-/** Whether the visitor has clicked or typed yet: before that a browser refuses to play anything. */
-export const canSound = () => navigator.userActivation?.hasBeenActive !== false
 
 /** Play one of the site's sounds. Silent while the sound is off. */
 export function playSound(name: SoundName, options?: PlayOptions): Handle | undefined {

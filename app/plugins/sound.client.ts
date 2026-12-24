@@ -9,7 +9,6 @@ export default defineNuxtPlugin((nuxtApp) => {
   const { enabled, restore } = useSound()
   const repeater = useRepeater()
   let next: ReturnType<typeof setTimeout> | undefined
-  let unbind: (() => void) | undefined
 
   // loaded with the sound off too: Safari only starts audio from the click itself, which leaves no
   // time to fetch anything once the button is pressed
@@ -19,9 +18,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     restore()
     restoring = false
     const ruido = await loadSound().catch(() => undefined)
-    if (!ruido) return
-    ruido.setEnabled(enabled.value)
-    unbind = ruido.bind()
+    ruido?.setEnabled(enabled.value)
   })
 
   function quarters() {
@@ -36,7 +33,10 @@ export default defineNuxtPlugin((nuxtApp) => {
   quarters()
 
   // left on from a last visit: the browser stays silent until the first click or key press here
-  const wake = () => enabled.value && unlockSound()
+  const wake = () => {
+    noteGesture()
+    if (enabled.value) unlockSound()
+  }
   window.addEventListener('click', wake, { once: true, capture: true })
   window.addEventListener('keydown', wake, { once: true, capture: true })
 
@@ -95,7 +95,6 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
-      unbind?.()
       clearTimeout(next)
       window.removeEventListener('click', wake, { capture: true })
       window.removeEventListener('keydown', wake, { capture: true })
