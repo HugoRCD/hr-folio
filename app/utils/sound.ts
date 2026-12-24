@@ -71,6 +71,21 @@ export function cardSound(index: number, options?: PlayOptions) {
   stepSound('card', { ...options, pitch: CARDS[index % CARDS.length] })
 }
 
+let ear: Handle | undefined
+let listening = false
+
+/** Hold the movement to the ear, or put it back. */
+export async function hearWatch(on: boolean) {
+  listening = on
+  ear?.release()
+  ear = undefined
+  if (!on || !ruido?.isEnabled() || !canSound()) return
+  // awake and settled first, or the beat falls behind the drawing; and a pointer passing by is not listening
+  await unlockSound()
+  await new Promise(resolve => setTimeout(resolve, 150))
+  if (listening && !ear) ear = ruido.start('watch' satisfies SoundName)
+}
+
 let held: Handle | undefined
 let still: ReturnType<typeof setTimeout> | undefined
 

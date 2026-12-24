@@ -638,6 +638,7 @@ defineExpose({ measure, place })
         :shown="has('clock')"
         :running="running && has('clock')"
         :at="preview"
+        :heard="pinned === 1"
       />
     </div>
 

@@ -26,6 +26,60 @@ const felt = (frequency: number, peak: number, decay: number, offset = 0) =>
 const fibres = (offsets: number[], peak: number) =>
   offsets.map((offset, i) => tick([1900, 2700, 1500, 2300, 3100][i % 5]!, { q: 0.8, attack: 0.003, decay: 0.014 + (i % 3) * 0.006, peak: peak * (1 - (i % 4) * 0.18), offset, pan: i % 2 ? 0.25 : -0.25, from: 'normal' }))
 
+// a tooth: the click rides up it, then drops into the next gap
+const tooth = (peak: number, { at = 0, pitch = 1 } = {}) => [
+  tick(3300 * pitch, { q: 1.6, attack: 0.001, decay: 0.004, peak: peak * 0.55, offset: at }),
+  tick(2400 * pitch, { q: 1.8, attack: 0.001, decay: 0.006, peak, offset: at + 0.013 }),
+  knock(480 * pitch, { attack: 0.0015, decay: 0.016, peak: peak * 0.8, offset: at + 0.013 }),
+]
+
+// --- the movement held to the ear: what a lever escapement does on each of its six beats a second ---
+// The balance frees the fork, the wheel pushes it across, and a tooth drops on the other stone. The
+// first and the last are as far apart as the balance takes to cross its lift angle, 52°, at the
+// 220° swing it is drawn with: 12.6ms.
+const BEAT = 1 / 6
+const DROP = (2 * Math.asin(26 / 220)) / (Math.PI * 2 * 3)
+const LOOP = 2 // seconds: twelve beats, no two quite alike
+
+let recorded: AudioBuffer | undefined
+function escapement(context: BaseAudioContext, random: () => number) {
+  if (recorded?.sampleRate === context.sampleRate) return recorded
+  const rate = context.sampleRate
+  recorded = context.createBuffer(1, rate * LOOP, rate)
+  const out = recorded.getChannelData(0)
+  // steel on ruby: a few short rings, [Hz, seconds to die]
+  const strike = (at: number, level: number, rings: [number, number][]) => {
+    const start = Math.round(at * rate)
+    for (const [frequency, decay] of rings) {
+      const phase = random() * Math.PI * 2
+      for (let i = 0; i < decay * 7 * rate; i++) {
+        const t = i / rate
+        out[(start + i) % out.length]! += level * (1 - Math.exp(-t / 0.0003)) * Math.exp(-t / decay) * Math.sin(Math.PI * 2 * frequency * t + phase)
+      }
+    }
+  }
+  for (let beat = 0; beat < LOOP / BEAT; beat++) {
+    const at = beat * BEAT
+    const force = 0.9 + random() * 0.2
+    const k = beat % 2 ? 0.93 : 1 // the two stones never sound the same: tick, tock
+    strike(at, 0.4 * force, [[3900 * k, 0.0012], [6100 * k, 0.0009]])
+    strike(at + DROP * 0.35, 0.25 * force, [[2600 * k, 0.0015], [5200 * k, 0.001]])
+    strike(at + DROP, force * k, [[780 * k, 0.008], [1250 * k, 0.006], [1900 * k, 0.004], [2900 * k, 0.003], [4600 * k, 0.002]])
+  }
+  return recorded
+}
+
+const watch = defineLayer('watch', {}, { attack: 0.18, sustain: 1, release: 0.22, peak: 1 }, (rc, env) => {
+  const { context, time } = rc
+  const chain = buildChain(rc, {}, env)
+  const beats = new AudioBufferSourceNode(context, { buffer: escapement(context, () => rc.random()), loop: true })
+  beats.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 2400, Q: 0.3 })).connect(chain.input) // through the case back
+  // in step with the drawn balance, which beats on the clock, once the speakers' own delay is counted
+  const heardAt = Date.now() / 1000 + time - context.currentTime + ((context as AudioContext).outputLatency || 0)
+  beats.start(time, heardAt % LOOP)
+  return chain.voice([beats])
+})
+
 // --- the sheet in hand: held for as long as it moves, as loud and as bright as it is fast ---
 let hand: { context: BaseAudioContext, level: AudioParam, tone: AudioParam } | undefined
 const FULL_SPEED = 4500 // px/s: the page let go from the middle of a laptop's screen
@@ -101,10 +155,9 @@ const cues = {
     minInterval: 0.028,
     vary: { pitch: 0.015, level: 0.1 },
     layers: [
-      tick(2300, { q: 2, attack: 0.002, decay: 0.007, peak: 0.12 }),
-      knock(440, { attack: 0.002, decay: 0.018, peak: 0.1 }),
-      struck({ frequency: C5 * 2, material: BRASS, attack: 0.005, decay: 0.24, peak: 0.026, hardness: 0, from: 'strong' }),
-      knock(230, { attack: 0.003, decay: 0.035, peak: 0.08, from: 'strong' }),
+      tooth(0.12),
+      struck({ frequency: C5 * 2, material: BRASS, attack: 0.005, decay: 0.24, peak: 0.02, hardness: 0, offset: 0.013, from: 'strong' }),
+      knock(230, { attack: 0.003, decay: 0.03, peak: 0.05, offset: 0.013, from: 'strong' }),
     ],
   },
   select: {
@@ -120,9 +173,9 @@ const cues = {
     layers: [
       tick(1400, { q: 1.8, attack: 0.002, decay: 0.01, peak: 0.12 }),
       knock(215, { attack: 0.003, decay: 0.042, peak: 0.13 }),
-      tick(1900, { q: 1.8, attack: 0.002, decay: 0.008, peak: 0.08, offset: 0.06 }),
-      knock(320, { attack: 0.003, decay: 0.036, peak: 0.1, offset: 0.06 }),
-      felt(G5, 0.03, 0.26, 0.06),
+      tick(1900, { q: 1.8, attack: 0.002, decay: 0.008, peak: 0.08, offset: 0.03 }),
+      knock(320, { attack: 0.003, decay: 0.036, peak: 0.1, offset: 0.03 }),
+      felt(G5, 0.03, 0.26, 0.03),
     ],
   },
   success: {
@@ -204,7 +257,8 @@ const cues = {
     minInterval: 0.045,
     vary: { level: 0.12, time: 0.1 },
     layers: [
-      noise({ color: 'pink', type: 'bandpass', frequency: 1150, q: 0.7, attack: 0.005, decay: 0.026, peak: 0.16 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 2000, q: 0.8, attack: 0.004, decay: 0.018, peak: 0.12 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 1050, q: 0.8, attack: 0.005, decay: 0.028, peak: 0.13, offset: 0.012 }),
       knock(250, { attack: 0.004, decay: 0.03, peak: 0.05 }),
       felt(C5, 0.02, 0.18),
       air(520, 1500, { attack: 0.03, decay: 0.12, peak: 0.24, q: 0.7, from: 'strong' }),
@@ -213,6 +267,12 @@ const cues = {
   },
 
   // --- the mechanism ---
+  // held for as long as someone listens to it
+  watch: {
+    gain: 0.02,
+    room: 0.8,
+    layers: [watch],
+  },
   chime: {
     gain: 0.7,
     effects: [hall({ decay: 2.2, tone: 2800, mix: 0.22 })],
@@ -223,7 +283,7 @@ const cues = {
       gong(E5, CHIME.high),
       gong(C5, CHIME.low),
       // the governor, holding the train to its pace while the slide runs back
-      Array.from({ length: 9 }, (_, i) => tick(i % 2 ? 1900 : 2300, { q: 2, attack: 0.002, decay: 0.007, peak: 0.02, offset: CHIME.high + 0.09 * (i + 1), from: 'normal' })),
+      Array.from({ length: 9 }, (_, i) => tick(i % 2 ? 2400 : 2800, { q: 2, attack: 0.001, decay: 0.005, peak: 0.02, offset: CHIME.high + 0.09 * (i + 1), from: 'normal' })),
     ],
   },
   gong: {
@@ -237,10 +297,7 @@ const cues = {
   strain: {
     gain: 0.72,
     layers: [
-      [0.146, 0.217, 0.28, 0.34, 0.4, 0.475, 0.55].map((offset, i) => [
-        tick(1800 + i * 90, { q: 2, attack: 0.002, decay: 0.008, peak: 0.05 + i * 0.005, offset }),
-        knock(400 + i * 20, { attack: 0.002, decay: 0.018, peak: 0.04, offset }),
-      ]),
+      [0.146, 0.217, 0.28, 0.34, 0.4, 0.475, 0.55].map((at, i) => tooth(0.05 + i * 0.005, { at, pitch: 0.8 + i * 0.04 })),
       tone({ frequency: 118, glideTo: 131, glideTime: 0.3, waveform: 'triangle', attack: 0.08, decay: 0.26, peak: 0.05, offset: 0.62, tremolo: { rate: 13, depth: 0.5 } }),
       tick(1200, { q: 1.5, attack: 0.002, decay: 0.012, peak: 0.1, offset: 0.92 }),
       knock(130, { attack: 0.004, decay: 0.09, peak: 0.12, offset: 0.92 }),

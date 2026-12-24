@@ -7,7 +7,7 @@ import { angles, B, balance, C, centres, CROWN, D, E, F, fork, GOING, I, MOTION,
 import { approach } from '~/utils/motion'
 import { secondsOfDay, zoneOffsetMs } from '~/utils/zone'
 
-const { width = 240, tone = 'page', shown = true, running = false, at = null, crown = false, pulled = false, turn = 0 } = defineProps<{
+const { width = 240, tone = 'page', shown = true, running = false, at = null, crown = false, pulled = false, turn = 0, heard = false } = defineProps<{
   /** px */
   width?: number
   /** ink on the page, or bone on the red underneath */
@@ -24,6 +24,8 @@ const { width = 240, tone = 'page', shown = true, running = false, at = null, cr
   pulled?: boolean
   /** radians the whole plan is turned by from outside: the hands and the sun still read upright */
   turn?: number
+  /** held to the ear: its beat is heard, with the sound on */
+  heard?: boolean
 }>()
 const emit = defineEmits<{ crownDown: [PointerEvent], crownKey: [KeyboardEvent] }>()
 
@@ -122,6 +124,10 @@ watch(() => at, () => {
 })
 watch(timeZone, () => (offsetAt = 0))
 onBeforeUnmount(stop)
+
+const visibility = useDocumentVisibility()
+watch(() => heard && running && visibility.value === 'visible', hearWatch)
+onBeforeUnmount(() => heard && hearWatch(false))
 </script>
 
 <template>

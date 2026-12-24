@@ -47,6 +47,7 @@ const reading = computed(() => {
 
 // the hand on the crown: pulled out while held, turned by moving up (forward) or down (back)
 const pulled = ref(false)
+const near = ref(false)
 function onDown(e: PointerEvent) {
   e.preventDefault()
   const el = e.currentTarget as Element
@@ -129,6 +130,8 @@ onBeforeUnmount(() => {
         @keydown="onKey"
         @focus="pulled = true"
         @blur="pulled = false"
+        @pointerenter="near = true"
+        @pointerleave="near = false"
       >
         <Movement
           :width="264"
@@ -137,6 +140,7 @@ onBeforeUnmount(() => {
           :at="preview"
           crown
           :pulled
+          :heard="near && !pulled"
           @crown-down="onDown"
         />
       </div>
