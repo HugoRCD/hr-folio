@@ -38,14 +38,27 @@ const height = `${(signatureOrigin.height / 1000) * size}px`
 const INK_MARGIN = 48 // units of padding the generator leaves around the ink
 const inset = `${(INK_MARGIN / 1000) * size}px`
 
+let raf = 0
+let cap: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  clearTimeout(cap)
+})
+
 function write() {
   const svg = root.value
   if (!svg) return
   const pens = [...svg.querySelectorAll<SVGPathElement>('[data-pen]')]
   state.value = 'writing'
+  const drawn = pens.map(() => 0)
+  const lengths = pens.map(el => el.getTotalLength() * size / 1000)
+  const { left, width: across } = svg.getBoundingClientRect()
+  const pan = ((left + across / 2) / innerWidth - 0.5) * 0.8
   const start = performance.now()
+  let last = start
   const frame = (now: number) => {
     const t = (now - start) / 1000
+    let ink = 0
     pens.forEach((el, i) => {
       const s = strokes[i]!
       const g = groups.get(s.stroke)!
@@ -53,16 +66,21 @@ function write() {
       const gt = g.from + ease(Math.min(1, Math.max(0, (t - g.from) / (g.to - g.from)))) * (g.to - g.from)
       const f = Math.min(1, Math.max(0, (gt - s.t) / s.dur))
       el.style.strokeDashoffset = String(1 - f)
+      ink += Math.max(0, f - drawn[i]!) * lengths[i]!
+      drawn[i] = f
     })
+    if (ink) moveHand('nib', ink / Math.max(0.004, (now - last) / 1000), { pan })
+    last = now
     if (t < pace + 0.05) {
-      requestAnimationFrame(frame)
+      raf = requestAnimationFrame(frame)
     } else {
       state.value = 'done'
+      cap = setTimeout(playSound, 260, 'cap')
       seenSinceLoad('signed', true)
       emit('done')
     }
   }
-  requestAnimationFrame(frame)
+  raf = requestAnimationFrame(frame)
 }
 
 defineExpose({ write })

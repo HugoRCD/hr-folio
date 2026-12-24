@@ -24,6 +24,7 @@ let reduced = false
 function attempt() {
   if (trying || reduced) return
   trying = true
+  playSound('strain')
   const t0 = performance.now()
   const turned = spin.value
   const frame = (t: number) => {

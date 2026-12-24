@@ -8,16 +8,25 @@ const { items } = defineProps<{
 const emit = defineEmits<{
   open: [item: ThingItem]
 }>()
+
+let pointer = ''
+function onCard(e: PointerEvent, i: number) {
+  // a page scrolled under a still pointer enters cards too
+  const still = pointer === (pointer = `${e.clientX},${e.clientY}`)
+  if (still || e.pointerType !== 'mouse') return
+  cardSound(i, { pan: (e.clientX / window.innerWidth - 0.5) * 0.7 })
+}
 </script>
 
 <template>
   <div class="lookbook">
     <button
-      v-for="item in items"
+      v-for="(item, i) in items"
       :key="item.slug"
       type="button"
       class="card"
       :data-thing="item.slug"
+      @pointerenter="onCard($event, i)"
       @click="emit('open', item)"
     >
       <span class="frame" data-thing-media>

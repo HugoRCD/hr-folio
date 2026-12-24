@@ -4,7 +4,6 @@ import type { CommandPaletteGroup } from '@nuxt/ui'
 const isOpen = ref(false)
 const paletteQuery = ref('')
 const router = useRouter()
-const { copy } = useClipboard()
 
 const { data: articles } = await useFetch<FolioWritingListItem[]>('/api/folio/writing', {
   key: 'folio-writing-cmd',
@@ -109,8 +108,11 @@ const groups = computed<CommandPaletteGroup[]>(() => paletteQuery.value.trim()
 
 const placeholder = 'pages, writing, projects, things\u2026'
 
+// what is chosen has its own sound: the sheet is only heard closing when nothing was
+let chosen = false
 function onSelect(item: any) {
   if (!item) return
+  chosen = true
 
   isOpen.value = false
   if (item.action === 'deeplink-cursor') {
@@ -122,11 +124,11 @@ function onSelect(item: any) {
     return
   }
   if (item.action === 'copy-mcp-url') {
-    copy(mcpUrl)
+    copyText(mcpUrl)
     return
   }
   if (item.action === 'copy-skills-cmd') {
-    copy(skillsCmd)
+    copyText(skillsCmd)
     return
   }
 
@@ -147,6 +149,9 @@ defineShortcuts({
 })
 
 watch(isOpen, (open) => {
+  if (open) playSound('open')
+  else if (!chosen) playSound('close')
+  chosen = false
   if (!open) {
     paletteQuery.value = ''
   }
@@ -166,7 +171,7 @@ watch(isOpen, (open) => {
     }"
   >
     <template #content>
-      <div class="index-sheet">
+      <div class="index-sheet" @beforeinput="writeSound" @keydown.up="playSound('detent')" @keydown.down="playSound('detent')">
         <span class="crop tl" aria-hidden="true" /><span class="crop tr" aria-hidden="true" />
         <span class="crop bl" aria-hidden="true" /><span class="crop br" aria-hidden="true" />
         <div class="index-head" aria-hidden="true">

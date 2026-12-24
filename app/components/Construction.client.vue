@@ -345,9 +345,15 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 // after that, the drawing is set down at once, already finished.
 const instant = ref(false)
 
+const root = useTemplateRef<SVGSVGElement>('root')
 watch(detail, (now, was) => {
   if (now > was) base.value = (was + 1) as Level
 })
+watch(detail, () => hearDrawing(root.value), { flush: 'post' })
+
+// what the sheet does by itself is heard only from close by, with the pointer next to it
+const { x, y } = useMouse({ type: 'client', touch: false })
+const near = () => ({ x: x.value, y: y.value })
 
 // At the Drawing level, every few seconds, one measurement in view is rubbed out and drawn again.
 let alive: ReturnType<typeof setTimeout> | undefined
@@ -362,10 +368,14 @@ function breathe() {
       if (pick) {
         const [g, m] = pick
         resting.value = g // rubbed out, back along each line
+        await nextTick()
+        hearDrawing(root.value, near)
         await wait(1100)
         fresh.value = g
         replay.value = { g, from: m.from }
         resting.value = null // drawn again, in fresh ink
+        await nextTick()
+        hearDrawing(root.value, near)
         await wait(((m.to - m.from) * SLOW + 0.9) * 1000)
         fresh.value = null // the ink dries back to grey
         await wait(2600)
@@ -418,6 +428,7 @@ watch(() => route.path, async () => {
 <template>
   <svg
     v-if="shapes.length"
+    ref="root"
     class="construction"
     :class="{ instant }"
     :width="size.w"

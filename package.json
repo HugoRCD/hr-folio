@@ -16,6 +16,7 @@
   },
   "packageManager": "pnpm@11.29.0",
   "dependencies": {
+    "@anaarsonist/ruido": "^0.2.0",
     "@iconify-json/heroicons": "^1.2.3",
     "@iconify-json/lucide": "^1.2.164",
     "@iconify-json/simple-icons": "^1.2.105",

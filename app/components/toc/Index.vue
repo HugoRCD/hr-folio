@@ -42,8 +42,11 @@ function onEnter() {
 function onLeave() {
   if (!isMobile.value) isOpen.value = false
 }
-function toggle() {
-  if (isMobile.value) isOpen.value = !isOpen.value
+function toggle(e: MouseEvent) {
+  if (!isMobile.value) return
+  isOpen.value = !isOpen.value
+  // a link has its own sound
+  if (!(e.target as Element).closest('a')) playSound(isOpen.value ? 'open' : 'close')
 }
 
 const router = useRouter()

@@ -14,7 +14,9 @@ export function useListNavigation(
       return
     }
 
-    if (isSearchFocused()) return
+    // the index laid over the page, ⌘K included, must not move the list under it
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (isSearchFocused() || (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return
 
     const len = items.value.length
     if (!len) return
@@ -41,6 +43,10 @@ export function useListNavigation(
   }
 
   useEventListener('keydown', onKeydown)
+
+  watch(highlightedIndex, (index, was) => {
+    if (index >= 0) traceSound(index > was ? -1 : 1)
+  })
 
   watch(items, () => {
     highlightedIndex.value = -1

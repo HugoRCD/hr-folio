@@ -57,6 +57,7 @@ onClickOutside(root, () => (isOpen.value = false))
 // edge (the page's) and reaches left over the gutter, rather than hanging off the sheet.
 const shift = ref(0)
 watch(isOpen, (open) => {
+  playSound(open ? 'open' : 'close')
   if (!open) return
   const el = root.value
   if (el && window.innerWidth >= 1024) {
@@ -69,6 +70,8 @@ watch(isOpen, (open) => {
 const noun = computed(() => count === 1 ? label.replace(/s$/, '') : label)
 const hasActiveFilters = computed(() => !!search || selectedTags.length > 0)
 const clear = () => {
+  // not `data-ruido`: the button is gone by the time the click reaches the document
+  playSound('tap')
   emit('update:search', '')
   emit('update:selectedTags', [])
 }
@@ -105,6 +108,7 @@ defineExpose({ searchInput })
             :placeholder="`in ${count} ${noun}`"
             spellcheck="false"
             autocomplete="off"
+            @beforeinput="writeSound"
             @input="emit('update:search', ($event.target as HTMLInputElement).value)"
           >
           <button type="button" class="esc" tabindex="-1" @click="isOpen = false">esc</button>
@@ -117,6 +121,7 @@ defineExpose({ searchInput })
             :key="mode"
             type="button"
             class="option"
+            data-ruido="select"
             :class="{ on: sort === mode }"
             :aria-pressed="sort === mode"
             @click="emit('update:sort', mode)"
@@ -136,6 +141,7 @@ defineExpose({ searchInput })
               :key="tag"
               type="button"
               class="tag"
+              data-ruido="select"
               :class="{ on: selectedTags.includes(tag) }"
               :aria-pressed="selectedTags.includes(tag)"
               @click="toggleTag(tag)"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const colorMode = useColorMode()
-const { enabled: soundEnabled, toggle: toggleSound } = useHoverSound()
+const { enabled: soundEnabled, toggle: toggleSound } = useSound()
 
 // The page follows the sun. The dot sets the other mode by hand; pressed again, it gives the page
 // back to the sun. While the sun is in charge the dot wears a hairline ring.
@@ -70,6 +70,7 @@ const triggerTransition = (event?: MouseEvent) => {
       <UTooltip :text="themeLabel">
         <UButton
           ref="themeButton"
+          data-ruido="toggle"
           class="bg-inverted size-3 rounded-full transition-shadow duration-500"
           :class="manual ? '' : 'ring-1 ring-offset-2 ring-offset-(--ui-bg) ring-(--ui-text-muted)/60'"
           size="xs"

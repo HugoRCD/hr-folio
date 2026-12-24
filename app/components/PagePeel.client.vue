@@ -75,6 +75,31 @@ function union(id: string, labels = true) {
   }
 }
 
+// the paper is heard from the side it is lifted on
+const pan = () => (corner.value[1] === 'r' ? 0.35 : -0.35)
+const paperSound = (name: 'rustle' | 'lift' | 'lay', options?: { emphasis?: 'subtle', volume?: number, pitch?: number }) =>
+  playSound(name, { ...options, pan: pan() })
+
+// While it is lifted the sheet is heard at the speed it really moves, whoever moves it: the hand, or
+// the spring that lays it down. `null` when it has just been picked up, or put at another corner.
+let heard: { x: number, y: number, t: number } | null = null
+let fall = 0 // how far the corner has to fall, while it does
+watch([() => p.x, () => p.y], () => {
+  if (mode.value !== 'lifted') return
+  const t = performance.now()
+  // asked for less motion, the sheet is put down in one step: that is no speed
+  if (heard && (dragging.value || !reduced)) moveHand('sheet', Math.hypot(p.x - heard.x, p.y - heard.y) / Math.max(0.004, (t - heard.t) / 1000), { pan: pan() })
+  heard = { x: p.x, y: p.y, t }
+  // the last of a spring's way is too slow to see: the sheet is down before it has settled
+  if (fall && closing && Math.hypot(p.x - target.x, p.y - target.y) < Math.max(3, fall * 0.04)) land()
+})
+// the higher it fell from, the heavier it lands
+function land() {
+  const height = Math.min(1, fall / 800)
+  fall = 0
+  if (height > 0.04) paperSound('lay', { volume: 0.2 + 0.8 * height, pitch: 5 * (1 - height) })
+}
+
 const place = (q: Pt) => {
   p.x = q.x
   p.y = q.y
@@ -271,6 +296,8 @@ function lift() {
   if (mode.value === 'lifted') return
   underside.value?.build()
   mode.value = 'lifted'
+  heard = null
+  paperSound('lift', { emphasis: peeking ? 'subtle' : undefined })
   // the page is held: it does not scroll under the hand (the clip is in page coordinates, and a
   // scroll would leave it a frame behind). Scrollbars are hidden site-wide, so nothing shifts.
   document.documentElement.style.overflow = 'hidden'
@@ -291,7 +318,10 @@ function rest() {
   open.value = false
   settled.value = false
   const k = corner.value
-  settleTo(atLegs(k === HOME ? REST : 0.5), () => {
+  const down = atLegs(k === HOME ? REST : 0.5)
+  fall = mode.value === 'lifted' ? Math.hypot(p.x - down.x, p.y - down.y) : 0
+  if (reduced) land()
+  settleTo(down, () => {
     closing = false
     if (open.value || dragging.value) return
     mode.value = 'rest'
@@ -349,8 +379,8 @@ async function startPeek(part: string) {
   stopNudges()
   corner.value = k
   place(atLegs(0.5))
-  lift()
   peeking = part
+  lift()
   // slower than a hand would pull it, and without a flop: it is the page showing, not thrown
   const r = { left: Math.max(0, all.left), top: Math.max(0, all.top), right: Math.min(w, all.right), bottom: Math.min(h, all.bottom) }
   settleTo(reveal(k, r), undefined, 1, 55)
@@ -465,6 +495,7 @@ function onEnter(k: Corner) {
     corner.value = k
     place(atLegs(0.5))
   }
+  paperSound('rustle')
   settleTo(atLegs(HOVER), prepare)
 }
 function onLeave(k: Corner) {

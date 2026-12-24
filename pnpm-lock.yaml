@@ -12,6 +12,9 @@ importers:
 
   .:
     dependencies:
+      '@anaarsonist/ruido':
+        specifier: ^0.2.0
+        version: 0.2.0(vue@3.5.47(typescript@5.9.3))
       '@iconify-json/heroicons':
         specifier: ^1.2.3
         version: 1.2.3
@@ -136,6 +139,17 @@ packages:
 
   '@altano/repository-tools@0.1.1':
     resolution: {integrity: sha512-5vbUs2A98CC3g1AlOBdkBE0BMukkLjLIsMHAtuxg6Pt9dQXxYWdLKOf66v6c/vIqtNcgTMv0oGtddLdMuH9X6w==}
+
+  '@anaarsonist/ruido@0.2.0':
+    resolution: {integrity: sha512-eDS8ZhpgL1dSSNkQeDwmL3I192T4AdXXkC9HMDMuzLPhP1BNFz744Tj9Uh68LUW1HaWw2gq5WSRacbCPe6s2hg==}
+    peerDependencies:
+      react: '>=18'
+      vue: '>=3'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      vue:
+        optional: true
 
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
@@ -7655,6 +7669,10 @@ snapshots:
   '@alloc/quick-lru@5.3.0': {}
 
   '@altano/repository-tools@0.1.1': {}
+
+  '@anaarsonist/ruido@0.2.0(vue@3.5.47(typescript@5.9.3))':
+    optionalDependencies:
+      vue: 3.5.47(typescript@5.9.3)
 
   '@antfu/install-pkg@2.1.0':
     dependencies:

@@ -160,7 +160,7 @@ const neg = computed(() => {
 // up; the slide's rack turns the strike train, and as it runs back down the train lifts the
 // hammers onto two gongs, held to an even pace by the governor. In the repeater's own units, its
 // gongs' centre at 0 0, the button straight below at 24 118.
-const { enabled: soundOn } = useHoverSound()
+const { enabled: soundOn } = useSound()
 const repeater = useRepeater()
 const GONG_HIGH = 34
 const GONG_LOW = 39
@@ -216,7 +216,7 @@ const slideMove = computed(() => ({ transform: `translateY(${-slide.at}px)`, tra
 const pinionTurn = computed(() => ({ transform: `translate(${PINION.x}px, ${PINION.y}px) rotate(${deg(-slide.at / RP).toFixed(2)}deg)`, transition: `transform ${slide.s}s ${slide.ease}` }))
 // pushed by hand under the page, it strikes too: heard if the sound is on, else only seen
 function pushSlide() {
-  repeater.chime(!soundOn.value)
+  repeater.chime({ silent: !soundOn.value })
 }
 
 // --- the hour, and today's sun ----------------------------------------------------------------
@@ -364,6 +364,7 @@ const pinned = ref<number | null>(null)
 let unpin: ReturnType<typeof setTimeout> | undefined
 function pin(n: number | null) {
   clearTimeout(unpin)
+  if (n !== null && n !== pinned.value) playSound('select', { emphasis: 'subtle' })
   pinned.value = n
 }
 const leave = () => {
@@ -637,6 +638,7 @@ defineExpose({ measure, place })
         :shown="has('clock')"
         :running="running && has('clock')"
         :at="preview"
+        :heard="pinned === 1"
       />
     </div>
 

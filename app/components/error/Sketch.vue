@@ -584,6 +584,7 @@ function rub(x: number, y: number, t: number, touch: boolean) {
   const f = Math.min(1, Math.max(0, (speed - slow) / (FAST - slow)))
   const k = f * f * (3 - 2 * f)
   if (!k) return
+  moveHand('finger', speed * 1000, { volume: k ** 0.3 })
   // the steps, at most a hundred to a movement however long; each does its share of one pass
   const n = Math.min(100, Math.max(1, Math.ceil((dist * dpr) / (r * STEP))))
   const share = (dist * dpr) / n / (2 * r)
@@ -832,6 +833,7 @@ onMounted(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   requestAnimationFrame(() => {
     shown.value = true
+    nextTick(() => hearDrawing(drawing.value))
   })
   // not passive, or it couldn't keep the page still
   if (loupe) sheet.value?.addEventListener('touchmove', hold, { passive: false })
@@ -1583,6 +1585,7 @@ onBeforeUnmount(() => {
   }
   .shown .draw,
   .shown .draw line,
+  .shown .construction.draw line,
   .shown .fade {
     animation-duration: 0s;
     animation-delay: 0s;

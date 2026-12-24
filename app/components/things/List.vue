@@ -140,13 +140,13 @@ function follow() {
   const box = listEl.value.getBoundingClientRect()
   if (pointer && pointer.x >= box.left && pointer.x <= box.right) {
     const row = document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-row]')
-    if (row?.dataset.row) active.value = row.dataset.row
+    if (row?.dataset.row) browse(row.dataset.row)
     return
   }
   const line = readingLine()
   for (const row of rows()) {
     if (row.getBoundingClientRect().bottom >= line) {
-      if (row.dataset.row) active.value = row.dataset.row
+      if (row.dataset.row) browse(row.dataset.row)
       return
     }
   }
@@ -181,12 +181,20 @@ function reveal(slug: string, center = false) {
   window.scrollBy({ top: by, behavior: 'instant' })
 }
 
-function pick(item: ThingItem) {
-  active.value = item.slug
+// a line reached by hand is heard; one the page moves to by itself is not
+function browse(slug: string) {
+  if (slug === active.value) return
+  active.value = slug
+  cardSound(items.findIndex(item => item.slug === slug))
+}
+
+function onRowFocus(e: FocusEvent, item: ThingItem) {
+  if ((e.target as Element).matches(':focus-visible')) browse(item.slug)
+  else active.value = item.slug
 }
 
 function onRowPointer(e: PointerEvent, item: ThingItem) {
-  if (e.pointerType === 'mouse') pick(item)
+  if (e.pointerType === 'mouse') browse(item.slug)
 }
 
 function onKey(e: KeyboardEvent) {
@@ -207,9 +215,12 @@ function onKey(e: KeyboardEvent) {
   }
   if (!next) return
   e.preventDefault()
-  active.value = next.slug
-  nextTick(() => reveal(next.slug))
-  if (el?.closest('[data-row]')) listEl.value?.querySelector<HTMLElement>(`[data-row="${next.slug}"]`)?.focus({ preventScroll: true })
+  browse(next.slug)
+  nextTick(() => {
+    reveal(next.slug)
+    // off the button last pressed, or Enter would press it again instead of opening the piece
+    if (el?.closest('button, a')) listEl.value?.querySelector<HTMLElement>(`[data-row="${next.slug}"]`)?.focus({ preventScroll: true })
+  })
 }
 
 // back from a piece: the index is on the one you ended on
@@ -346,7 +357,7 @@ onBeforeUnmount(() => {
             :aria-current="entry.item.slug === current?.slug ? 'true' : undefined"
             :style="{ '--i': i }"
             @pointerenter="onRowPointer($event, entry.item)"
-            @focus="pick(entry.item)"
+            @focus="onRowFocus($event, entry.item)"
             @click="emit('open', entry.item)"
           >
             <span class="no">{{ plate(entry.item) }}</span>
