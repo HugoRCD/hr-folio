@@ -5,7 +5,7 @@ import { seenSinceLoad } from '~/utils/once'
 // letter in writing order, so it reads as written rather than wiped in.
 import { signatureDuration, signatureOrigin, signatureOutline, signaturePen, signatureViewBox } from '~/utils/signature'
 
-const { size = 64, pace = 2.4, manual = false, align = 'start' } = defineProps<{
+const { size = 64, pace = 1.7, manual = false, align = 'start' } = defineProps<{
   /** em size of the script, in px */
   size?: number
   /** seconds the whole signature takes to write */
@@ -20,6 +20,8 @@ const emit = defineEmits<{ done: [] }>()
 const uid = 'signature' // one signature per page; useId() drifted between server and client here
 const root = useTemplateRef<SVGSVGElement>('root')
 const state = ref<'idle' | 'waiting' | 'writing' | 'done'>('idle')
+
+const STEP = 1 / 120 // s: the pen is followed this finely on any screen, or a slower one would miss some of its strokes
 
 const scale = pace / signatureDuration
 const strokes = signaturePen.map(p => ({ ...p, t: p.t * scale, dur: p.dur * scale }))
@@ -52,25 +54,49 @@ function write() {
   state.value = 'writing'
   const drawn = pens.map(() => 0)
   const lengths = pens.map(el => el.getTotalLength() * size / 1000)
+  const hands = pens.map(handAlong)
   const { left, width: across } = svg.getBoundingClientRect()
   const pan = ((left + across / 2) / innerWidth - 0.5) * 0.8
   const start = performance.now()
-  let last = start
-  const frame = (now: number) => {
-    const t = (now - start) / 1000
+  let at = 0
+  let leaning = false
+  const follow = (t: number) => {
     let ink = 0
-    pens.forEach((el, i) => {
+    let weight = 0
+    pens.forEach((_, i) => {
       const s = strokes[i]!
       const g = groups.get(s.stroke)!
       // time warped within the pen-down, then mapped back onto this segment
       const gt = g.from + ease(Math.min(1, Math.max(0, (t - g.from) / (g.to - g.from)))) * (g.to - g.from)
-      const f = Math.min(1, Math.max(0, (gt - s.t) / s.dur))
-      el.style.strokeDashoffset = String(1 - f)
-      ink += Math.max(0, f - drawn[i]!) * lengths[i]!
+      const share = Math.min(1, Math.max(0, (gt - s.t) / s.dur))
+      const f = share === 1 ? 1 : hands[i]!.at(share)
+      const more = Math.max(0, f - drawn[i]!) * lengths[i]!
+      ink += more
+      weight += more * hands[i]!.press(f)
       drawn[i] = f
     })
-    if (ink) moveHand('nib', ink / Math.max(0.004, (now - last) / 1000), { pan })
-    last = now
+    if (!ink) return
+    const speed = ink / STEP
+    const press = weight / ink
+    // each stroke down the page is leaned into, and the desk answers
+    if (!leaning && press > 0.6) playSound('touch', { pan, volume: 0.4 + 0.6 * Math.min(1, speed / 600) })
+    leaning = press > (leaning ? 0.35 : 0.6)
+    return { ink, weight }
+  }
+  const frame = (now: number) => {
+    const t = Math.min(pace + 0.05, (now - start) / 1000)
+    const from = at
+    let ink = 0
+    let weight = 0
+    while (at + STEP <= t) {
+      const moved = follow(at += STEP)
+      ink += moved?.ink ?? 0
+      weight += moved?.weight ?? 0
+    }
+    if (ink) moveHand('nib', ink / (at - from), { pan, volume: weight / ink })
+    pens.forEach((el, i) => {
+      el.style.strokeDashoffset = String(1 - drawn[i]!)
+    })
     if (t < pace + 0.05) {
       raf = requestAnimationFrame(frame)
     } else {
