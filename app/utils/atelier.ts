@@ -22,10 +22,6 @@ const brass = (frequency: number, peak: number, decay: number, offset = 0) =>
 const felt = (frequency: number, peak: number, decay: number, offset = 0) =>
   struck({ frequency, material: FELT, attack: 0.006, decay, peak, hardness: 0, offset })
 
-// paper is never one smooth hiss: a few fibres let go as it moves, at uneven moments
-const fibres = (offsets: number[], peak: number) =>
-  offsets.map((offset, i) => tick([1900, 2700, 1500, 2300, 3100][i % 5]!, { q: 0.8, attack: 0.003, decay: 0.014 + (i % 3) * 0.006, peak: peak * (1 - (i % 4) * 0.18), offset, pan: i % 2 ? 0.25 : -0.25, from: 'normal' }))
-
 // a tooth: the click rides up it, then drops into the next gap
 const tooth = (peak: number, { at = 0, pitch = 1 } = {}) => [
   tick(3300 * pitch, { q: 1.6, attack: 0.001, decay: 0.004, peak: peak * 0.55, offset: at }),
@@ -83,10 +79,11 @@ const watch = defineLayer('watch', {}, { attack: 0.18, sustain: 1, release: 0.22
 // --- what the hand moves: held for as long as it moves, as loud and as bright as it is fast -------
 // `full`: the px/s it is loudest at. `grain`: how fast the paper's tooth goes by, still and at speed.
 const TOOLS = {
-  sheet: { full: 4500, curve: 0.9, color: 'pink', floor: 180, tone: [420, 1900], grain: [0.02, 0], tooth: 24, depth: 1.4 },
-  pencil: { full: 1400, curve: 0.55, color: 'white', floor: 700, tone: [1400, 1300], grain: [0.12, 0.3], tooth: 160, depth: 1.6, desk: 290 },
+  sheet: { full: 4500, curve: 0.8, color: 'pink', floor: 140, tone: [480, 1100], grain: [0.02, 0], tooth: 9, depth: 1.2 },
+  // soft graphite: any brighter or rougher and it is foil, not paper
+  pencil: { full: 1400, curve: 0.85, color: 'pink', floor: 420, tone: [700, 1000], grain: [0.12, 0.2], tooth: 32, depth: 0.8, desk: 290 },
   eraser: { full: 900, curve: 0.5, color: 'pink', floor: 260, tone: [700, 700], grain: [0.05, 0.08], tooth: 60, depth: 1.2, desk: 190, strokes: 6.5 },
-  nib: { full: 520, curve: 0.6, color: 'white', floor: 1300, tone: [1900, 1300], grain: [0.3, 0.5], tooth: 320, depth: 2 },
+  nib: { full: 700, curve: 0.9, color: 'pink', floor: 900, tone: [1700, 2300], grain: [0.2, 0.3], tooth: 45, depth: 1 },
   finger: { full: 3600, curve: 0.7, color: 'pink', floor: 220, tone: [500, 900], grain: [0.04, 0.05], tooth: 40, depth: 0.9, desk: 160 },
 } satisfies Record<string, {
   full: number, curve: number, color: 'white' | 'pink', floor: number, tone: [number, number]
@@ -193,7 +190,7 @@ const cues = {
   },
   pencil: { gain: 0.05, room: 1.2, minInterval: 0, layers: [tool('pencil')] },
   eraser: { gain: 0.07, room: 1.2, minInterval: 0, layers: [tool('eraser')] },
-  nib: { gain: 0.05, room: 1.2, minInterval: 0, layers: [tool('nib')] },
+  nib: { gain: 0.11, room: 1.2, minInterval: 0, layers: [tool('nib')] },
   finger: { gain: 0.13, room: 1.2, minInterval: 0, layers: [tool('finger')] },
   // the crumbs, swept off with the side of the hand
   dust: {
@@ -201,11 +198,23 @@ const cues = {
     layers: [
       air(1300, 560, { attack: 0.05, decay: 0.11, peak: 0.12, q: 0.6, pan: -0.15 }),
       air(1500, 620, { attack: 0.05, decay: 0.15, peak: 0.1, q: 0.6, offset: 0.19, pan: 0.2 }),
-      fibres([0.05, 0.12, 0.25, 0.31], 0.02),
+    ],
+  },
+  // the point leaning into a stroke: writing is heard on the desk under the sheet more than on the sheet
+  touch: {
+    gain: 0.27,
+    retrigger: 'stack',
+    minInterval: 0.06,
+    vary: { pitch: 0.16, level: 0.3, time: 0.2 },
+    layers: [
+      thud(330, { attack: 0.005, decay: 0.05, peak: 0.3 }),
+      knock(165, { attack: 0.005, decay: 0.035, peak: 0.12 }),
+      noise({ color: 'pink', type: 'bandpass', frequency: 1300, q: 0.6, attack: 0.007, decay: 0.03, peak: 0.07 }),
     ],
   },
   // the cap back on the pen
   cap: {
+    gain: 0.2,
     layers: [
       knock(360, { attack: 0.002, decay: 0.02, peak: 0.08 }),
       tick(2600, { q: 2, attack: 0.001, decay: 0.005, peak: 0.1, offset: 0.034 }),
@@ -260,7 +269,6 @@ const cues = {
     room: 1.6,
     layers: [
       air(420, 1700, { attack: 0.08, decay: 0.24, peak: 0.15, q: 0.8 }),
-      fibres([0.04, 0.09, 0.15], 0.03),
       felt(G5, 0.05, 0.45, 0.09),
     ],
   },
@@ -281,29 +289,25 @@ const cues = {
   },
   // the corner turning up under the pointer
   rustle: {
+    gain: 0.2,
     retrigger: 'stack',
     vary: { pitch: 0.14, level: 0.15, time: 0.2 },
-    layers: [
-      noise({ color: 'pink', type: 'bandpass', frequency: 1100, q: 0.7, attack: 0.025, decay: 0.11, peak: 0.18 }),
-      fibres([0.02, 0.06], 0.012),
-    ],
+    layers: [air(700, 1300, { attack: 0.05, decay: 0.12, peak: 0.16, q: 0.5 })],
   },
+  // taken between two fingers: it only gives a little, the sheet is heard once it moves
   lift: {
-    room: 1.6,
-    layers: [
-      thud(230, { attack: 0.008, decay: 0.05, peak: 0.2 }),
-      fibres([0.01, 0.045, 0.1], 0.05),
-    ],
+    gain: 0.2,
+    room: 1.2,
+    layers: [air(1100, 620, { attack: 0.03, decay: 0.1, peak: 0.16, q: 0.5 })],
   },
   // the sheet touching down: a cushion of air pressed out from under it, and its weight
   lay: {
-    gain: 0.5,
+    gain: 0.15,
     room: 1.8,
     layers: [
       thud(260, { attack: 0.014, decay: 0.17, peak: 0.24 }),
       tone({ frequency: 104, glideTo: 78, glideTime: 0.09, attack: 0.012, decay: 0.18, peak: 0.2 }),
       air(950, 300, { attack: 0.02, decay: 0.2, peak: 0.09, q: 0.6 }),
-      fibres([0.05, 0.12], 0.02),
     ],
   },
   turn: {
@@ -311,7 +315,6 @@ const cues = {
     layers: [
       air(480, 1900, { attack: 0.1, decay: 0.16, peak: 0.15, q: 0.7, pan: 0.3 }),
       air(1700, 420, { attack: 0.09, decay: 0.26, peak: 0.13, q: 0.7, offset: 0.12, pan: -0.3 }),
-      fibres([0.06, 0.13, 0.21], 0.025),
       thud(190, { attack: 0.014, decay: 0.12, peak: 0.2, offset: 0.3 }),
     ],
   },
