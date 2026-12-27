@@ -21,9 +21,14 @@ export function sunAt(date: Date, { lat, lon } = LONDON) {
   return { elevation, morning: h < 0, hourAngle: h }
 }
 
+// one per zone: making a formatter is the slow part of reading a clock
+const clocks = new Map<string, Intl.DateTimeFormat>()
+
 /** Minutes the given zone is ahead of UTC at that instant. */
 export function offsetMinutes(at: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(at)
+  let clock = clocks.get(timeZone)
+  if (!clock) clocks.set(timeZone, clock = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))
+  const parts = clock.formatToParts(at)
   const n = (t: string) => Number(parts.find(p => p.type === t)!.value)
   return (Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute')) - Math.floor(at.getTime() / 60000) * 60000) / 60000
 }
@@ -227,15 +232,17 @@ export function inspectLight(step = 0.25) {
 // The sun beside the hour, in the letterhead: today's path over the horizon, small, and where it is
 // on it now. Shared with the mechanism under the page, which draws it again where it lies above.
 export const SUN_ICON = { w: 22, h: 16, horizon: 10 }
+let path: { key: string, els: number[] } | undefined // the day's, kept: the crown asks for the icon on every step it turns
 export function sunIcon(place: { lat: number, lon: number, timeZone: string }, time: string) {
   const { w, h: ih, horizon } = SUN_ICON
   // Sampled by the clock on the wall, every quarter hour, as the hour beside it is read: a day the
   // clocks change is 23 or 25 hours long, and sampled by elapsed time the path ran an hour off it.
   const STEPS = 96
-  const els = Array.from({ length: STEPS + 1 }, (_, i) => {
-    const minutes = Math.min(i * 15, 1439)
-    return sunAt(localInstant(`${Math.floor(minutes / 60)}:${minutes % 60}`, place.timeZone), place).elevation
-  })
+  const key = [wallInstant(0, place.timeZone).getTime(), place.timeZone, place.lat, place.lon].join()
+  if (path?.key !== key) {
+    path = { key, els: Array.from({ length: STEPS + 1 }, (_, i) => sunAt(wallInstant(Math.min(i * 15, 1439), place.timeZone), place).elevation) }
+  }
+  const { els } = path
   const top = Math.max(10, ...els)
   // above the horizon up to the day's highest sun; below it down to −18°, in less room
   const y = (e: number) => e >= 0
